@@ -6,40 +6,93 @@
 #include <format>
 #include <chrono>
 
+#include <glm/ext.hpp>
 #include <glm/glm.hpp>
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
+#include "camera.hpp"
 #include "utility.hpp"
-#include "shader_program.hpp"
-#include "res.generated.hpp"
 
 namespace bl {
-
 
   struct frame {
     float elapsed_time;
     float delta_time;
   };
 
+  static glm::vec2 get_mouse_pos();
+  static glm::ivec2 get_window_size();
   static void resize();
   static void initialize();
   static void main_loop(const frame& frm);
+  
   static void gl_debug_proc(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam);
+  static void glfw_window_size_cb(GLFWwindow* window, int width, int height);
+  static void glfw_cursor_pos_cb(GLFWwindow* window, double xpos, double ypos);
+  static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods);
 
   
-  static glm::ivec2 get_window_size();
-
 
   static struct {
     GLFWwindow* window{ nullptr };
 
-    u32 tx_render{};
-    u32 prg_blit{};
+    u32 tx_render{}, tx_background{};
 
-    u32 va_blit;
+    u32 prg_blit{}, prg_blackhole{};
+
+    u32 va_blit{};
+
+    camera cam;
+
+    f32 camera_sensitivity{ 1.0f };
+
+    bool camera_control_active{ false };
+    glm::vec2 prev_mouse_pos;
 
   } s_app_data;
+
+  static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods) {
+    if (button == GLFW_MOUSE_BUTTON_LEFT) {
+      if (action == GLFW_PRESS) {
+        s_app_data.camera_control_active = true;
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        s_app_data.prev_mouse_pos = get_mouse_pos();
+      } else {
+        s_app_data.camera_control_active = false;
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+      }
+    }
+  }
+
+
+  static void glfw_cursor_pos_cb(GLFWwindow* window, double xpos, double ypos) {
+    if (!s_app_data.camera_control_active)
+      return;
+
+
+    const glm::vec2 ws = get_window_size();
+
+    const auto current_pos = get_mouse_pos();
+    const auto delta_pos = (current_pos - s_app_data.prev_mouse_pos) / ws * s_app_data.camera_sensitivity;
+    s_app_data.prev_mouse_pos = current_pos;
+
+    auto& cam = s_app_data.cam;
+    cam.rotate_x(delta_pos.x);
+    cam.rotate_y(-delta_pos.y);
+    cam.update();
+
+  }
+
+  static void glfw_window_size_cb(GLFWwindow* window, int width, int height) {
+    resize();
+  }
+
+  static glm::vec2 get_mouse_pos() {
+    double x, y;
+    glfwGetCursorPos(s_app_data.window, &x, &y);
+    return { x, y };
+  }
 
   static glm::ivec2 get_window_size() {
     glm::ivec2 ws;
@@ -108,12 +161,19 @@ namespace bl {
 
     // Load programs
 
-    std::string_view v{ reinterpret_cast<const char*>(bl::res::blit_vs.data()), 10 };
     s_app_data.prg_blit = load_program({
-      { shader_type::vertex, to_string_view(std::span(bl::res::blit_vs)) },
-      { shader_type::fragment, to_string_view(std::span(bl::res::blit_fs) )}
+      { shader_type::vertex, read_text_file("res/shaders/blit.vs")},
+      { shader_type::fragment, read_text_file("res/shaders/blit.fs")}
     });
 
+    s_app_data.prg_blackhole = load_program({
+      { shader_type::compute, read_text_file("res/shaders/blackhole.comp" )}
+    });
+
+    // Textures
+    {
+      s_app_data.tx_background = load_texture_from_file("res/bg0.hdr");
+    }
 
     resize();
 
@@ -124,25 +184,52 @@ namespace bl {
 
     const auto ws = get_window_size();
 
+    // Handle input
+    {
+
+    }
+
+    // Run compute shader 
+    {
+      const auto& cam = s_app_data.cam;
+      const auto prg = s_app_data.prg_blackhole;
+
+      glUseProgram(prg);
+
+      glBindImageTexture(0, s_app_data.tx_render, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+      glBindTextureUnit(1, s_app_data.tx_background);
+
+      glUniform1i(glGetUniformLocation(prg, "uOutImg"), 0);
+      glUniform1i(glGetUniformLocation(prg, "uBackground"), 1);
+      glUniform3fv(glGetUniformLocation(prg, "uCameraPosition"), 1, glm::value_ptr(cam.position()));
+      glUniform3fv(glGetUniformLocation(prg, "uCameraForward"), 1, glm::value_ptr(cam.forward()));
+      glUniform3fv(glGetUniformLocation(prg, "uCameraUp"), 1, glm::value_ptr(cam.up()));
+      glUniform3fv(glGetUniformLocation(prg, "uCameraRight"), 1, glm::value_ptr(cam.right()));
+      glUniform1f(glGetUniformLocation(prg, "uCameraFovY"), glm::radians(45.0f));
+
+      glDispatchCompute(ws.x / 8, ws.y / 4, 1);
+
+    }
+
     // Blit texture to front buffer
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    {
 
-    glViewport(0, 0, ws.x, ws.y);
-    
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    
-    glBindTextureUnit(0, s_app_data.tx_render);
+      glViewport(0, 0, ws.x, ws.y);
 
-    glUseProgram(s_app_data.prg_blit);
-    glProgramUniform1i(s_app_data.prg_blit, glGetUniformLocation(s_app_data.prg_blit, "uTexture"), 0);
+      glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    glBindVertexArray(s_app_data.va_blit);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
+      glBindTextureUnit(0, s_app_data.tx_render);
 
-    glFlush();
+      glUseProgram(s_app_data.prg_blit);
+      glProgramUniform1i(s_app_data.prg_blit, glGetUniformLocation(s_app_data.prg_blit, "uTexture"), 0);
+
+      glBindVertexArray(s_app_data.va_blit);
+      glDrawArrays(GL_TRIANGLES, 0, 6);
+
+      glFlush();
+    }
 
   }
-
 
   i32 start() {
 
@@ -172,6 +259,10 @@ namespace bl {
     /* Make the window's context current */
     glfwMakeContextCurrent(s_app_data.window);
     gladLoadGLLoader((GLADloadproc)glfwGetProcAddress);
+
+    glfwSetWindowSizeCallback(s_app_data.window, glfw_window_size_cb);
+    glfwSetCursorPosCallback(s_app_data.window, glfw_cursor_pos_cb);
+    glfwSetMouseButtonCallback(s_app_data.window, glfw_mouse_button_cb);
 
     initialize();
 

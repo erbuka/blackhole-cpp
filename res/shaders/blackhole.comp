@@ -1,0 +1,40 @@
+#version 460
+
+struct Ray {
+  vec3 origin;
+  vec3 direction;
+};
+
+layout(local_size_x = 8, local_size_y = 4) in;
+layout(rgba32f, binding = 0) writeonly uniform image2D uOutImg;
+
+uniform sampler2D uBackground;
+uniform vec3 uCameraPosition;
+uniform vec3 uCameraForward;
+uniform vec3 uCameraUp;
+uniform vec3 uCameraRight;
+uniform float uCameraFovY;
+
+
+vec4 sampleBackground(Ray ray) { 
+    vec2 uv = vec2(
+        atan(ray.direction.x, ray.direction.z) / (2.0 * 3.14159265359) + 0.5,
+        asin(ray.direction.y) / 3.14159265359 + 0.5
+    );
+    return texture(uBackground, uv);
+}
+
+void main() {
+  vec2 size = vec2(imageSize(uOutImg));
+  float aspect = size.x / size.y;
+  float h2 = atan(uCameraFovY / 2.0);
+  float w2 = h2 * aspect;
+  
+  vec2 dcCoords = vec2(gl_GlobalInvocationID.xy) / size * 2.0 - 1.0;
+  
+  Ray r;
+  r.origin = uCameraPosition;
+  r.direction = normalize(uCameraForward + uCameraUp * dcCoords.y * h2 + uCameraRight * dcCoords.x * w2);
+
+  imageStore(uOutImg, ivec2(gl_GlobalInvocationID.xy), sampleBackground(r));
+}
