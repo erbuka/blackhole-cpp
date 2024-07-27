@@ -28,12 +28,19 @@ vec4 sampleBackground(Ray ray) {
 
 vec4 traceRayPath(Ray ray) {
 
+  float adMin = uBHRadius * uBHRadius * 9;
+  float adMax = uBHRadius * uBHRadius * 25;
+  float adHeight = 10.0;
+
   float dt = 1.0;
   for(int i = 0; i < 1000; ++i) {
     vec3 n = -ray.origin;
     float r2 = dot(n, n); // Squared distance from the center
+    float r2xz = dot(vec2(n.xz), vec2(n.xz)); // Squared distance on xz plane
 
     if(r2 < uBHRadius * uBHRadius) { // Inside the black hole
+      return vec4(0.0);
+    } else if(ray.origin.y >= -adHeight && ray.origin.y <= adHeight && r2xz >= adMin && r2xz <= adMax ) { // Accrescion disk
       return vec4(1.0);
     } else {
       float bending = uBHRadius * dt / r2;
