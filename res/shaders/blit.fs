@@ -7,5 +7,7 @@ smooth in vec2 vUv;
 out vec4 oColor;
 
 void main() {
-    oColor = texture(uTexture, vUv);
+    vec3 hdrColor = texture(uTexture, vUv).rgb; 
+    vec3 mapped = vec3(1.0) - exp(-hdrColor * 1.0);
+    oColor = vec4(mapped, 1.0);
 }

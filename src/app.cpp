@@ -32,7 +32,6 @@ namespace bl {
   static void glfw_cursor_pos_cb(GLFWwindow* window, double xpos, double ypos);
   static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods);
 
-  
 
   static struct {
     GLFWwindow* window{ nullptr };
@@ -172,10 +171,11 @@ namespace bl {
 
     // Textures
     {
-      s_app_data.tx_background = load_texture_from_file("res/bg0.hdr");
+      s_app_data.tx_background = load_texture_from_file("res/bg1.hdr");
     }
 
     resize();
+
 
   }
 
@@ -200,19 +200,26 @@ namespace bl {
       glBindTextureUnit(1, s_app_data.tx_background);
 
       glUniform1i(glGetUniformLocation(prg, "uOutImg"), 0);
+      
       glUniform1i(glGetUniformLocation(prg, "uBackground"), 1);
+
       glUniform3fv(glGetUniformLocation(prg, "uCameraPosition"), 1, glm::value_ptr(cam.position()));
       glUniform3fv(glGetUniformLocation(prg, "uCameraForward"), 1, glm::value_ptr(cam.forward()));
       glUniform3fv(glGetUniformLocation(prg, "uCameraUp"), 1, glm::value_ptr(cam.up()));
       glUniform3fv(glGetUniformLocation(prg, "uCameraRight"), 1, glm::value_ptr(cam.right()));
       glUniform1f(glGetUniformLocation(prg, "uCameraFovY"), glm::radians(45.0f));
 
+      glUniform1f(glGetUniformLocation(prg, "uBHRadius"), 30.0f);
+
       glDispatchCompute(ws.x / 8, ws.y / 4, 1);
 
     }
 
+
     // Blit texture to front buffer
     {
+
+      glEnable(GL_FRAMEBUFFER_SRGB);
 
       glViewport(0, 0, ws.x, ws.y);
 
@@ -227,6 +234,9 @@ namespace bl {
       glDrawArrays(GL_TRIANGLES, 0, 6);
 
       glFlush();
+
+      glDisable(GL_FRAMEBUFFER_SRGB);
+
     }
 
   }

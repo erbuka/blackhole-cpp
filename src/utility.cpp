@@ -60,7 +60,6 @@ namespace bl {
 
     glGetShaderiv(shader, GL_COMPILE_STATUS, &compile_status);
 
-
     if (compile_status == GL_FALSE) {
       i32 log_len;
       std::string info_log;

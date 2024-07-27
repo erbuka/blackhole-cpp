@@ -11,17 +11,19 @@ namespace bl {
       _right{ 1.0f, 0.0f, 0.0f },
       _position{};
 
-    f32 _distance{ 10.0f }, _theta{ 0.0f }, _phi{ 0.0f };
+    f32 _distance{ 500.0f }, _theta{ 0.0f }, _phi{ 0.0f };
 
   public:
 
     camera() { update(); }
+
 
     void move(const f32 d) { _distance += d; }
     void rotate_x(const f32 radians) { _theta += radians; }
     void rotate_y(const f32 radians) { _phi += radians; }
 
     void update();
+
 
     [[nodiscard]] const glm::vec3 position() const { return _position; }
     [[nodiscard]] const glm::vec3& forward() const { return _forward; }

@@ -9,12 +9,14 @@ layout(local_size_x = 8, local_size_y = 4) in;
 layout(rgba32f, binding = 0) writeonly uniform image2D uOutImg;
 
 uniform sampler2D uBackground;
+
 uniform vec3 uCameraPosition;
 uniform vec3 uCameraForward;
 uniform vec3 uCameraUp;
 uniform vec3 uCameraRight;
 uniform float uCameraFovY;
 
+uniform float uBHRadius; // Black hole radius
 
 vec4 sampleBackground(Ray ray) { 
     vec2 uv = vec2(
@@ -22,6 +24,27 @@ vec4 sampleBackground(Ray ray) {
         asin(ray.direction.y) / 3.14159265359 + 0.5
     );
     return texture(uBackground, uv);
+}
+
+vec4 traceRayPath(Ray ray) {
+
+  float dt = 1.0;
+  for(int i = 0; i < 1000; ++i) {
+    vec3 n = -ray.origin;
+    float r2 = dot(n, n); // Squared distance from the center
+
+    if(r2 < uBHRadius * uBHRadius) { // Inside the black hole
+      return vec4(1.0);
+    } else {
+      float bending = uBHRadius * dt / r2;
+      ray.direction = normalize(normalize(n) * bending + ray.direction);
+      ray.origin += ray.direction * dt;
+    }
+
+  }
+  
+  return sampleBackground(ray);
+
 }
 
 void main() {
@@ -36,5 +59,5 @@ void main() {
   r.origin = uCameraPosition;
   r.direction = normalize(uCameraForward + uCameraUp * dcCoords.y * h2 + uCameraRight * dcCoords.x * w2);
 
-  imageStore(uOutImg, ivec2(gl_GlobalInvocationID.xy), sampleBackground(r));
+  imageStore(uOutImg, ivec2(gl_GlobalInvocationID.xy), traceRayPath(r));
 }
