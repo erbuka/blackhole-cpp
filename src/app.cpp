@@ -11,8 +11,14 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
+#include <imgui.h>
+#include <imgui_impl_glfw.h>
+#include <imgui_impl_opengl3.h>
+
+
 #include "camera.hpp"
 #include "utility.hpp"
+
 
 namespace bl {
 
@@ -51,7 +57,22 @@ namespace bl {
 
   } s_app_data;
 
+  static struct {
+
+    f32 blackhole_radius{ 30.0f };
+    f32 blackhole_disk_distance_factor{ 3.0f };
+    f32 blackhole_disk_width{ 50.0f };
+    f32 blackhole_disk_height{ 10.0f };
+
+  } s_config;
+
+
   static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods) {
+
+    // ImGui wants to capture the input, so don't dispatch to the game ui
+    if (ImGui::GetIO().WantCaptureMouse)
+      return;
+
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
       if (action == GLFW_PRESS) {
         s_app_data.camera_control_active = true;
@@ -174,6 +195,13 @@ namespace bl {
       s_app_data.tx_background = load_texture_from_file("res/bg1.hdr");
     }
 
+    {
+      IMGUI_CHECKVERSION();
+      ImGui::CreateContext();
+      ImGui_ImplGlfw_InitForOpenGL(s_app_data.window, true);
+      ImGui_ImplOpenGL3_Init("#version 130");
+    }
+
     resize();
 
 
@@ -203,13 +231,18 @@ namespace bl {
       
       glUniform1i(glGetUniformLocation(prg, "uBackground"), 1);
 
+      glUniform1f(glGetUniformLocation(prg, "uTime"), frm.elapsed_time);
+
       glUniform3fv(glGetUniformLocation(prg, "uCameraPosition"), 1, glm::value_ptr(cam.position()));
       glUniform3fv(glGetUniformLocation(prg, "uCameraForward"), 1, glm::value_ptr(cam.forward()));
       glUniform3fv(glGetUniformLocation(prg, "uCameraUp"), 1, glm::value_ptr(cam.up()));
       glUniform3fv(glGetUniformLocation(prg, "uCameraRight"), 1, glm::value_ptr(cam.right()));
       glUniform1f(glGetUniformLocation(prg, "uCameraFovY"), glm::radians(45.0f));
 
-      glUniform1f(glGetUniformLocation(prg, "uBHRadius"), 30.0f);
+      glUniform1f(glGetUniformLocation(prg, "uBHRadius"), s_config.blackhole_radius);
+      glUniform1f(glGetUniformLocation(prg, "uBHDiskDistanceFactor"), s_config.blackhole_disk_distance_factor);
+      glUniform1f(glGetUniformLocation(prg, "uBHDiskWidth"), s_config.blackhole_disk_width);
+      glUniform1f(glGetUniformLocation(prg, "uBHDiskHeight"), s_config.blackhole_disk_height);
 
       glDispatchCompute(ws.x / 8, ws.y / 4, 1);
 
@@ -236,6 +269,30 @@ namespace bl {
       glFlush();
 
       glDisable(GL_FRAMEBUFFER_SRGB);
+
+    }
+
+    // ImGui 
+    {
+      ImGui_ImplOpenGL3_NewFrame();
+      ImGui_ImplGlfw_NewFrame();
+      ImGui::NewFrame();
+
+      //ImGui::SetNextWindowPos({ 0, 0 });
+      ImGui::Begin("Config");
+
+      if (ImGui::CollapsingHeader("Black hole")) {
+        ImGui::DragFloat("Radius", &s_config.blackhole_radius);
+      }
+      if (ImGui::CollapsingHeader("Accretion Disk")) {
+        ImGui::DragFloat("Distance Factor", &s_config.blackhole_disk_distance_factor, 0.01f);
+        ImGui::DragFloat("Width", &s_config.blackhole_disk_width);
+        ImGui::DragFloat("Height", &s_config.blackhole_disk_height);
+      }
+      ImGui::End();
+
+      ImGui::Render();
+      ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
     }
 

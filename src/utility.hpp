@@ -10,11 +10,6 @@
 
 namespace bl {
 
-  template<usize Extent>
-  std::string_view to_string_view(const std::span<const u8, Extent> data) {
-    return std::string_view{ reinterpret_cast<const char*>(data.data()), data.size() };
-  }
-
 
   enum class shader_type {
     vertex, 

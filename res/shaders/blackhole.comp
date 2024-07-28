@@ -1,5 +1,7 @@
 #version 460
 
+#define M_PI 3.1415926535897932384626433832795
+
 struct Ray {
   vec3 origin;
   vec3 direction;
@@ -10,6 +12,8 @@ layout(rgba32f, binding = 0) writeonly uniform image2D uOutImg;
 
 uniform sampler2D uBackground;
 
+uniform float uTime;
+
 uniform vec3 uCameraPosition;
 uniform vec3 uCameraForward;
 uniform vec3 uCameraUp;
@@ -17,6 +21,9 @@ uniform vec3 uCameraRight;
 uniform float uCameraFovY;
 
 uniform float uBHRadius; // Black hole radius
+uniform float uBHDiskDistanceFactor; // Accretion disk distance factor (multiplied by the black hole radius)
+uniform float uBHDiskWidth; // Accretion disk radius
+uniform float uBHDiskHeight; // Accretion disk height 
 
 vec4 sampleBackground(Ray ray) { 
     vec2 uv = vec2(
@@ -28,9 +35,8 @@ vec4 sampleBackground(Ray ray) {
 
 vec4 traceRayPath(Ray ray) {
 
-  float adMin = uBHRadius * uBHRadius * 9;
-  float adMax = uBHRadius * uBHRadius * 25;
-  float adHeight = 10.0;
+  float adMin2 = pow(uBHRadius * uBHDiskDistanceFactor, 2.0); // Squared inner radius of the accretion disk
+  float adMax2 = pow(uBHRadius * uBHDiskDistanceFactor + uBHDiskWidth, 2.0); // Squared outer radius of the accretion disk
 
   float dt = 1.0;
   for(int i = 0; i < 1000; ++i) {
@@ -40,8 +46,17 @@ vec4 traceRayPath(Ray ray) {
 
     if(r2 < uBHRadius * uBHRadius) { // Inside the black hole
       return vec4(0.0);
-    } else if(ray.origin.y >= -adHeight && ray.origin.y <= adHeight && r2xz >= adMin && r2xz <= adMax ) { // Accrescion disk
-      return vec4(1.0);
+    } else if(ray.origin.y >= -uBHDiskHeight && ray.origin.y <= uBHDiskHeight && r2xz >= adMin2 && r2xz <= adMax2 ) { // Accrescion disk
+      vec2 n2 = normalize(n.xz);
+      /**
+        Find the angle between n2 and the x axis. We're going to use atan2(cos_a, sin_a).
+        cos_a = dot(n2, vec2(1, 0)) -> n2.x * 1 + n2.y * 0 = n2.x
+        sin_a = n2.x * vec2(0, 1).y - n2.y * vec2(0, 1).x -> n2.x * 0 - n2.y * 1 = -n2.y
+        a = atan2(-n2.y, n2.x) -> between -pi and pi
+      */
+      float a = atan(-n2.y, n2.x);
+      float t = fract(uTime + (a/M_PI + 1.0) * 0.5);
+      return vec4(vec3(t), 1.0);  
     } else {
       float bending = uBHRadius * dt / r2;
       ray.direction = normalize(normalize(n) * bending + ray.direction);
