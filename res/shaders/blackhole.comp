@@ -10,6 +10,8 @@ struct Ray {
 layout(local_size_x = 8, local_size_y = 4) in;
 layout(rgba32f, binding = 0) writeonly uniform image2D uOutImg;
 
+uniform sampler3D uAccretionDisk;
+
 uniform sampler2D uBackground;
 
 uniform float uTime;
@@ -55,8 +57,11 @@ vec4 traceRayPath(Ray ray) {
         a = atan2(-n2.y, n2.x) -> between -pi and pi
       */
       float a = atan(-n2.y, n2.x);
-      float t = fract(uTime + (a/M_PI + 1.0) * 0.5);
-      return vec4(vec3(t), 1.0);  
+      float tx = fract(-uTime + a/M_PI * 0.5 + 0.5); 
+      float tz = (r2 - adMin2) / (adMax2 - adMin2);
+      float ty = (ray.origin.y / uBHDiskHeight) * 0.5 + 0.5;
+      float s = texture(uAccretionDisk, vec3(tx, ty, tz)).r;
+      return vec4(vec3(s), 1.0);  
     } else {
       float bending = uBHRadius * dt / r2;
       ray.direction = normalize(normalize(n) * bending + ray.direction);

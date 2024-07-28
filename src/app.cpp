@@ -5,9 +5,14 @@
 #include <iostream>
 #include <format>
 #include <chrono>
+#include <algorithm>
+#include <ranges>
+#include <execution>
 
-#include <glm/ext.hpp>
 #include <glm/glm.hpp>
+#include <glm/ext.hpp>
+#include <glm/gtc/noise.hpp>
+
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
@@ -42,7 +47,7 @@ namespace bl {
   static struct {
     GLFWwindow* window{ nullptr };
 
-    u32 tx_render{}, tx_background{};
+    u32 tx_render{}, tx_background{}, tx_accretion_disk{};
 
     u32 prg_blit{}, prg_blackhole{};
 
@@ -195,6 +200,47 @@ namespace bl {
       s_app_data.tx_background = load_texture_from_file("res/bg1.hdr");
     }
 
+    // Accretion disk
+    {
+      static constexpr usize s_size = 256;
+      std::vector<float> data;
+      data.resize(s_size * s_size * s_size);
+
+      const auto z_range = std::views::iota(usize{ 0 }, s_size);
+
+      std::for_each(std::execution::par_unseq, z_range.begin(), z_range.end(), [&data](const auto z) {
+        for (const auto y : std::views::iota(usize{ 0 }, s_size))
+          for (const auto x : std::views::iota(usize{ 0 }, s_size)) {
+            const auto idx = z * s_size * s_size + y * s_size + x;
+            const glm::vec3 v = { x  , y  , z };
+            
+            static constexpr u32 octaves = 8;
+            static constexpr f32 persistance = 0.75f;
+            f32 mag{ 1.0f }, max{ 0.0f }, val{ 0.0f };
+            usize divider = s_size;
+
+            while (divider != 0) {
+              val += mag * (glm::perlin(v / static_cast<f32>(divider), glm::vec3{ s_size }) * 0.5f + 0.5f);
+              max += mag;
+              mag *= persistance;
+              divider >>= 1;
+            }
+
+            data[idx] = val / max;
+          }
+      });
+
+
+      auto& tex = s_app_data.tx_accretion_disk;
+      glCreateTextures(GL_TEXTURE_3D, 1, &tex);
+      glTextureStorage3D(tex, 1, GL_R16F, s_size, s_size, s_size);
+      glTextureSubImage3D(tex, 0, 0, 0, 0, s_size, s_size, s_size, GL_RED, GL_FLOAT, data.data());
+
+      glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    }
+
     {
       IMGUI_CHECKVERSION();
       ImGui::CreateContext();
@@ -209,12 +255,10 @@ namespace bl {
 
   static void main_loop(const frame& frm) {
 
-
     const auto ws = get_window_size();
 
     // Handle input
     {
-
     }
 
     // Run compute shader 
@@ -226,10 +270,11 @@ namespace bl {
 
       glBindImageTexture(0, s_app_data.tx_render, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
       glBindTextureUnit(1, s_app_data.tx_background);
+      glBindTextureUnit(2, s_app_data.tx_accretion_disk);
 
       glUniform1i(glGetUniformLocation(prg, "uOutImg"), 0);
-      
       glUniform1i(glGetUniformLocation(prg, "uBackground"), 1);
+      glUniform1i(glGetUniformLocation(prg, "uAccretionDisk"), 2);
 
       glUniform1f(glGetUniformLocation(prg, "uTime"), frm.elapsed_time);
 

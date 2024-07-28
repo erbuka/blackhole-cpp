@@ -68,6 +68,7 @@ namespace bl {
 
       info_log.resize(log_len, 0);
 
+
       glGetShaderInfoLog(shader, log_len, nullptr, info_log.data());
       glDeleteShader(shader);
 
