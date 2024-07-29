@@ -21,6 +21,7 @@
 #include <imgui_impl_opengl3.h>
 
 
+#include "bloom.hpp";
 #include "camera.hpp"
 #include "utility.hpp"
 
@@ -55,6 +56,8 @@ namespace bl {
 
     camera cam;
 
+    bloom fx_bloom;
+
     f32 camera_sensitivity{ 1.0f };
 
     bool camera_control_active{ false };
@@ -69,6 +72,10 @@ namespace bl {
     f32 blackhole_disk_width{ 150.0f };
     f32 blackhole_disk_height{ 5.0f };
     f32 blackhole_disk_lightness{ 0.2f };
+
+    f32 bloom_threshold{ 1.5f };
+    f32 bloom_knee{ 0.2f };
+
   } s_config;
 
 
@@ -355,6 +362,8 @@ namespace bl {
 
     }
 
+    // Apply bloom
+    const u32 tx_bloom = s_app_data.fx_bloom.apply(s_app_data.tx_render, s_config.bloom_threshold, s_config.bloom_knee);
 
     // Blit texture to front buffer
     {
@@ -366,9 +375,12 @@ namespace bl {
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
       glBindTextureUnit(0, s_app_data.tx_render);
+      glBindTextureUnit(1, tx_bloom);
+
 
       glUseProgram(s_app_data.prg_blit);
       glProgramUniform1i(s_app_data.prg_blit, glGetUniformLocation(s_app_data.prg_blit, "uTexture"), 0);
+      glProgramUniform1i(s_app_data.prg_blit, glGetUniformLocation(s_app_data.prg_blit, "uBloom"), 1);
 
       glBindVertexArray(s_app_data.va_blit);
       glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -396,8 +408,14 @@ namespace bl {
         ImGui::DragFloat("Distance Factor", &s_config.blackhole_disk_distance_factor, 0.01f);
         ImGui::DragFloat("Width", &s_config.blackhole_disk_width);
         ImGui::DragFloat("Height", &s_config.blackhole_disk_height);
-        ImGui::DragFloat("Lightness", &s_config.blackhole_disk_lightness, 0.01f);
+        ImGui::DragFloat("Lightness", &s_config.blackhole_disk_lightness, 0.01f);      
       }
+
+      if (ImGui::CollapsingHeader("Postprocessing")) {
+        ImGui::DragFloat("Bloom Threshold", &s_config.bloom_threshold, 0.01f);
+        ImGui::DragFloat("Bloom Knee", &s_config.bloom_knee, 0.01f);
+      }
+
       ImGui::End();
 
       ImGui::Render();
