@@ -8,6 +8,8 @@
 #include <span>
 #include <vector>
 
+#include <glm/glm.hpp>
+
 namespace bl {
 
 
@@ -26,6 +28,8 @@ namespace bl {
   std::string read_text_file(const std::string_view path);
 
   std::vector<u8> read_file(const std::string_view path);
+  
+  float random_noise(const glm::vec3 p);
 
 
 }

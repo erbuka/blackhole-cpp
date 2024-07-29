@@ -66,9 +66,9 @@ namespace bl {
 
     f32 blackhole_radius{ 30.0f };
     f32 blackhole_disk_distance_factor{ 3.0f };
-    f32 blackhole_disk_width{ 50.0f };
-    f32 blackhole_disk_height{ 10.0f };
-
+    f32 blackhole_disk_width{ 150.0f };
+    f32 blackhole_disk_height{ 5.0f };
+    f32 blackhole_disk_lightness{ 0.2f };
   } s_config;
 
 
@@ -200,6 +200,7 @@ namespace bl {
       s_app_data.tx_background = load_texture_from_file("res/bg1.hdr");
     }
 
+
     // Accretion disk
     {
       static constexpr usize s_size = 256;
@@ -208,27 +209,87 @@ namespace bl {
 
       const auto z_range = std::views::iota(usize{ 0 }, s_size);
 
+
       std::for_each(std::execution::par_unseq, z_range.begin(), z_range.end(), [&data](const auto z) {
         for (const auto y : std::views::iota(usize{ 0 }, s_size))
           for (const auto x : std::views::iota(usize{ 0 }, s_size)) {
             const auto idx = z * s_size * s_size + y * s_size + x;
             const glm::vec3 v = { x  , y  , z };
             
+
+            /*
+            static constexpr u32 octaves = 8;
+            static constexpr f32 persistance = 0.65f;
+            f32 mag{ 1.0f }, max{ 0.0f }, val{ 0.0f };
+            for (const auto o : std::views::iota(u32{0}, octaves)) {
+              const auto frequency = 1 << o;
+              val += mag * (glm::perlin(glm::vec3{ x, y, z } / glm::vec3{ static_cast<f32>(frequency) }, glm::vec3{ s_size }) * 0.5 + 0.5);
+              max += mag;
+              mag *= persistance;
+            }
+            // Applying smoothstep to "remove" some matter and so have
+            data[idx] = glm::smoothstep(0.45f, 0.75f, val / max);
+            */
+
+            /*
+            * Had to implement my own perlin noise because I coundn't really control repetition of glm::perlin
+            */
             static constexpr u32 octaves = 8;
             static constexpr f32 persistance = 0.75f;
             f32 mag{ 1.0f }, max{ 0.0f }, val{ 0.0f };
-            usize divider = s_size;
 
-            while (divider != 0) {
-              val += mag * (glm::perlin(v / static_cast<f32>(divider), glm::vec3{ s_size }) * 0.5f + 0.5f);
+            for (const auto o : std::views::iota(u32{ 0 }, octaves)) {
+              const auto frequency = 1 << o;
+              const f32 pitch = s_size / static_cast<f32>(frequency);
+              //const auto p = glm::vec3{ x, y, z };
+              const auto norm = v / static_cast<f32>(s_size);
+
+              const auto p0 = (glm::floor(v / pitch) * pitch) / static_cast<f32>(s_size);
+              const auto p1 = p0 + pitch / static_cast<f32>(s_size);
+
+              const f32 n000 = random_noise({ p0.x, p0.y, p0.z });
+              const f32 n001 = random_noise({ p1.x, p0.y, p0.z });
+              const f32 n010 = random_noise({ p0.x, p1.y, p0.z });
+              const f32 n011 = random_noise({ p1.x, p1.y, p0.z });
+              const f32 n100 = random_noise({ p0.x, p0.y, p1.z });
+              const f32 n101 = random_noise({ p1.x, p0.y, p1.z });
+              const f32 n110 = random_noise({ p0.x, p1.y, p1.z });
+              const f32 n111 = random_noise({ p1.x, p1.y, p1.z });
+
+              const auto tl = (norm - p0) / (p1 - p0);
+              const auto t = tl * tl * tl * (tl * (tl * 6.0f - 15.0f) + 10.0f);
+
+              const auto f0x = glm::mix(n000, n001, t.x);
+              const auto f1x = glm::mix(n010, n011, t.x);
+              const auto f2x = glm::mix(n100, n101, t.x);
+              const auto f3x = glm::mix(n110, n111, t.x);
+
+              const auto f0y = glm::mix(f0x, f1x, t.y);
+              const auto f1y = glm::mix(f2x, f3x, t.y);
+              
+              const auto f0z = glm::mix(f0y, f1y, t.z);
+
+              val += mag * f0z;
               max += mag;
               mag *= persistance;
-              divider >>= 1;
             }
 
-            data[idx] = val / max;
+            // Attenuate the final value based on the distance from the center
+
+            glm::vec2 center_yz{ s_size / 2, s_size / 2 };
+            glm::vec2 v_yz{ v.y, v.z };
+
+            const f32 distance = glm::length(center_yz - v_yz);
+            const f32 factor = glm::clamp(1.0f - distance * 2.0f / s_size, 0.0f, 1.0f); // This is linear
+            const f32 attenuation = glm::smoothstep(0.0f, 0.025f, factor);
+
+            // Applying smoothstep to "remove" some matter and so have
+            //data[idx] = glm::smoothstep(0.35f, 0.75f, val * attenuation / max);
+            data[idx] = glm::smoothstep(0.35f, 0.75f, val / max);
+
           }
       });
+
 
 
       auto& tex = s_app_data.tx_accretion_disk;
@@ -288,6 +349,7 @@ namespace bl {
       glUniform1f(glGetUniformLocation(prg, "uBHDiskDistanceFactor"), s_config.blackhole_disk_distance_factor);
       glUniform1f(glGetUniformLocation(prg, "uBHDiskWidth"), s_config.blackhole_disk_width);
       glUniform1f(glGetUniformLocation(prg, "uBHDiskHeight"), s_config.blackhole_disk_height);
+      glUniform1f(glGetUniformLocation(prg, "uBHDiskLightness"), s_config.blackhole_disk_lightness);
 
       glDispatchCompute(ws.x / 8, ws.y / 4, 1);
 
@@ -329,10 +391,12 @@ namespace bl {
       if (ImGui::CollapsingHeader("Black hole")) {
         ImGui::DragFloat("Radius", &s_config.blackhole_radius);
       }
+
       if (ImGui::CollapsingHeader("Accretion Disk")) {
         ImGui::DragFloat("Distance Factor", &s_config.blackhole_disk_distance_factor, 0.01f);
         ImGui::DragFloat("Width", &s_config.blackhole_disk_width);
         ImGui::DragFloat("Height", &s_config.blackhole_disk_height);
+        ImGui::DragFloat("Lightness", &s_config.blackhole_disk_lightness, 0.01f);
       }
       ImGui::End();
 

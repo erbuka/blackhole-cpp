@@ -4,6 +4,8 @@
 #include <array>
 #include <vector>
 #include <fstream>
+#include <algorithm>
+#include <ranges>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
@@ -11,6 +13,27 @@
 #include <glad/glad.h>
 
 namespace bl {
+
+  // This I made up lol
+  static constexpr auto s_permutation = ([] {
+    
+    constexpr usize s_samples = 256;
+
+    std::array<u8, 256 * 3> values{};
+
+    std::ranges::generate(values, [state = usize(0)]() mutable { 
+      state = (state * 592821132889) + (state ^ 222334565193649) + 17461204521323;
+      state = std::rotr(state, state & 0x7);
+      return state & 0xff;
+    });
+    
+    std::ranges::copy(values | std::views::take(s_samples), values.begin() + s_samples);
+    std::ranges::copy(values | std::views::take(s_samples), values.begin() + 2 * s_samples);
+    
+    return values;
+  })();
+
+
   static constexpr auto get_gl_shader_type(const shader_type type) {
     switch (type)
     {
@@ -57,6 +80,7 @@ namespace bl {
     glCompileShader(shader);
 
     i32 compile_status;
+
 
     glGetShaderiv(shader, GL_COMPILE_STATUS, &compile_status);
 
@@ -153,6 +177,25 @@ namespace bl {
     return std::string(reinterpret_cast<const char*>(data.data()), data.size());
 
   }
+
+  float random_noise(const glm::vec3 p) {
+    const auto fr = glm::fract(p);
+    const auto& perm = s_permutation;
+    const glm::u8vec3 f{
+       std::numeric_limits<u8>::max() * f64{ fr.x },
+       std::numeric_limits<u8>::max() * f64{ fr.y },
+       std::numeric_limits<u8>::max() * f64{ fr.z },
+    };
+
+    return perm[perm[perm[f.x] + f.y] + f.z] / 255.0f;
+
+    /*
+    const usize index = (f.x * 26317 + f.y * 137077 + f.z * 14161729) ^ f.x ^ f.y ^ f.z;
+    const usize ret = index % s_permutation.size();
+    return s_permutation[ret];
+    */
+  }
+
 
 
 }
