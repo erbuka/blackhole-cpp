@@ -12,7 +12,7 @@ namespace bl {
   public:
     ~bloom();
 
-    u32 apply(const u32 source, const f32 threshold, const f32 knee);
+    u32 apply(const u32 source, const f32 threshold, const f32 knee, const f32 strength);
 
   private:
 

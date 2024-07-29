@@ -73,8 +73,9 @@ namespace bl {
     f32 blackhole_disk_height{ 5.0f };
     f32 blackhole_disk_lightness{ 0.2f };
 
-    f32 bloom_threshold{ 1.5f };
+    f32 bloom_threshold{ 1.0f };
     f32 bloom_knee{ 0.2f };
+    f32 bloom_strength{ 1.0f };
 
   } s_config;
 
@@ -358,12 +359,13 @@ namespace bl {
       glUniform1f(glGetUniformLocation(prg, "uBHDiskHeight"), s_config.blackhole_disk_height);
       glUniform1f(glGetUniformLocation(prg, "uBHDiskLightness"), s_config.blackhole_disk_lightness);
 
+
       glDispatchCompute(ws.x / 8, ws.y / 4, 1);
 
     }
 
     // Apply bloom
-    const u32 tx_bloom = s_app_data.fx_bloom.apply(s_app_data.tx_render, s_config.bloom_threshold, s_config.bloom_knee);
+    const u32 tx_bloom = s_app_data.fx_bloom.apply(s_app_data.tx_render, s_config.bloom_threshold, s_config.bloom_knee, s_config.bloom_strength);
 
     // Blit texture to front buffer
     {
@@ -400,20 +402,21 @@ namespace bl {
       //ImGui::SetNextWindowPos({ 0, 0 });
       ImGui::Begin("Config");
 
-      if (ImGui::CollapsingHeader("Black hole")) {
+      if (ImGui::CollapsingHeader("Black hole", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::DragFloat("Radius", &s_config.blackhole_radius);
       }
 
-      if (ImGui::CollapsingHeader("Accretion Disk")) {
+      if (ImGui::CollapsingHeader("Accretion Disk", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::DragFloat("Distance Factor", &s_config.blackhole_disk_distance_factor, 0.01f);
         ImGui::DragFloat("Width", &s_config.blackhole_disk_width);
         ImGui::DragFloat("Height", &s_config.blackhole_disk_height);
         ImGui::DragFloat("Lightness", &s_config.blackhole_disk_lightness, 0.01f);      
       }
 
-      if (ImGui::CollapsingHeader("Postprocessing")) {
+      if (ImGui::CollapsingHeader("Postprocessing", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::DragFloat("Bloom Threshold", &s_config.bloom_threshold, 0.01f);
         ImGui::DragFloat("Bloom Knee", &s_config.bloom_knee, 0.01f);
+        ImGui::DragFloat("Bloom Strength", &s_config.bloom_strength, 0.01f);
       }
 
       ImGui::End();

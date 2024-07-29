@@ -11,7 +11,7 @@
 namespace bl {
 
 
-  u32 bloom::apply(const u32 source, const f32 threshold, const f32 knee) {
+  u32 bloom::apply(const u32 source, const f32 threshold, const f32 knee, const f32 strength) {
     initialize();
 
     i32 width, height;
@@ -57,13 +57,17 @@ namespace bl {
 
         glUseProgram(_prg_downsample);
         glBindTextureUnit(0, _tx_downsample[i - 1]);
+        
         glUniform1i(glGetUniformLocation(_prg_downsample, "uSource"), 0);
+        glUniform1f(glGetUniformLocation(_prg_downsample, "uStrength"), strength);
 
         glBindVertexArray(_quad_va);
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
       }
     }
+
+
 
     // Upsample 
     {

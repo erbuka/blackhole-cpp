@@ -2,6 +2,7 @@
 
 #define M_PI 3.1415926535897932384626433832795
 #define LIGHTNESS_MULTIPLIER 0.01
+#define LIGHTNESS_CAP 5.0
 
 struct Ray {
   vec3 origin;
@@ -37,6 +38,15 @@ vec4 sampleBackground(Ray ray) {
     return texture(uBackground, uv);
 }
 
+vec3 limit(vec3 v, float maxLen) {
+  float len = min(maxLen, length(v));
+  if(len > 0) {
+    return normalize(v) * len;
+  } else {
+    return vec3(0.0);
+  }
+}
+
 vec4 traceRayPath(Ray ray) {
 
   vec3 radiance = vec3(0.0);  
@@ -52,7 +62,7 @@ vec4 traceRayPath(Ray ray) {
     float r2xz = dot(vec2(n.xz), vec2(n.xz)); // Squared distance on xz plane
 
     if(r2 < uBHRadius * uBHRadius) { // Inside the black hole
-      return vec4(radiance, 1.0);
+      return vec4(limit(radiance, LIGHTNESS_CAP), 1.0);
     } else {
       if(ray.origin.y >= -uBHDiskHeight && ray.origin.y <= uBHDiskHeight && r2xz >= adMin2 && r2xz <= adMax2 ) { // Accrescion disk
         vec2 n2 = normalize(n.xz);
@@ -79,7 +89,7 @@ vec4 traceRayPath(Ray ray) {
 
   }
   
-  return sampleBackground(ray) + vec4(radiance, 1.0);
+  return sampleBackground(ray) + vec4(limit(radiance, LIGHTNESS_CAP), 1.0);
 
 }
 

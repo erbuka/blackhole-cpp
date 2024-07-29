@@ -81,7 +81,6 @@ namespace bl {
 
     i32 compile_status;
 
-
     glGetShaderiv(shader, GL_COMPILE_STATUS, &compile_status);
 
     if (compile_status == GL_FALSE) {
@@ -92,15 +91,14 @@ namespace bl {
 
       info_log.resize(log_len, 0);
 
-
       glGetShaderInfoLog(shader, log_len, nullptr, info_log.data());
       glDeleteShader(shader);
 
       return 0;
     }
 
-    return shader;
 
+    return shader;
 
   }
 
