@@ -28,7 +28,8 @@ uniform float uBHRadius; // Black hole radius
 uniform float uBHDiskDistanceFactor; // Accretion disk distance factor (multiplied by the black hole radius)
 uniform float uBHDiskWidth; // Accretion disk radius
 uniform float uBHDiskHeight; // Accretion disk height 
-uniform float uBHDiskLightness; // Light attenuation factor for every sample in the accretion disk 
+uniform float uBHDiskLightness; // Light attenuation factor for every sample in the accretion disk
+uniform float uBHDiskRotationFactor;
 
 vec4 sampleBackground(Ray ray) { 
     vec2 uv = vec2(
@@ -73,13 +74,11 @@ vec4 traceRayPath(Ray ray) {
           a = atan2(-n2.y, n2.x) -> between -pi and pi
         */
         float a = atan(-n2.y, n2.x);
-        float tx = fract(-uTime + a/M_PI * 0.5 + 0.5); 
+        float tx = fract(-uTime * uBHDiskRotationFactor + a/M_PI * 0.5 + 0.5); 
         float tz = (r2 - adMin2) / (adMax2 - adMin2);
         float ty = (ray.origin.y / uBHDiskHeight) * 0.5 + 0.5;
         //float s = (texture(uAccretionDisk, vec3(tx, ty, tz)).r) / (uBHDiskWidth * uBHDiskHeight * uBHRadius) * uBHDiskLightness;
-        float s = (texture(uAccretionDisk, vec3(tx, ty, tz)).r) * uBHDiskLightness * LIGHTNESS_MULTIPLIER;
-
-        radiance += vec3(s);  
+        radiance += (texture(uAccretionDisk, vec3(tx, ty, tz)).rgb) * uBHDiskLightness * LIGHTNESS_MULTIPLIER;
       }
 
       float bending = uBHRadius * dt / r2;

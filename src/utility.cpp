@@ -16,22 +16,26 @@ namespace bl {
 
   // This I made up lol
   static constexpr auto s_permutation = ([] {
-    
+
     constexpr usize s_samples = 256;
 
     std::array<u8, 256 * 3> values{};
 
-    std::ranges::generate(values, [state = usize(0)]() mutable { 
+    std::ranges::generate(values, [state = usize(0)]() mutable {
       state = (state * 592821132889) + (state ^ 222334565193649) + 17461204521323;
       state = std::rotr(state, state & 0x7);
       return state & 0xff;
-    });
-    
+      });
+
     std::ranges::copy(values | std::views::take(s_samples), values.begin() + s_samples);
     std::ranges::copy(values | std::views::take(s_samples), values.begin() + 2 * s_samples);
-    
+
     return values;
-  })();
+    })();
+
+  static f32 fade(const f32 t) {
+    return t * t * t * (t * (6 * t - 15) + 10);
+  }
 
 
   static constexpr auto get_gl_shader_type(const shader_type type) {
@@ -51,22 +55,22 @@ namespace bl {
 
 
   u32 load_texture_from_memory(const void* data, const usize size) {
-    
+
     i32 x, y, channels;
 
     stbi_set_flip_vertically_on_load(true);
     float* img_data = stbi_loadf_from_memory(static_cast<const u8*>(data), size, &x, &y, &channels, 4);
-    
+
     u32 tex;
 
     glCreateTextures(GL_TEXTURE_2D, 1, &tex);
     glTextureStorage2D(tex, 1, GL_RGBA32F, x, y);
-    
+
     glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
     glTextureSubImage2D(tex, 0, 0, 0, x, y, GL_RGBA, GL_FLOAT, img_data);
-    
+
     stbi_image_free(img_data);
 
     return tex;
@@ -160,7 +164,7 @@ namespace bl {
     const auto length = is.tellg();
     std::vector<u8> data;
     data.resize(length);
-    
+
     is.seekg(0, std::ios_base::beg);
     is.read(reinterpret_cast<char*>(data.data()), data.size());
 
@@ -180,19 +184,31 @@ namespace bl {
     const auto fr = glm::fract(p);
     const auto& perm = s_permutation;
     const glm::u8vec3 f{
-       std::numeric_limits<u8>::max() * f64{ fr.x },
-       std::numeric_limits<u8>::max() * f64{ fr.y },
-       std::numeric_limits<u8>::max() * f64{ fr.z },
+       std::numeric_limits<u8>::max() * f64 { fr.x },
+       std::numeric_limits<u8>::max() * f64 { fr.y },
+       std::numeric_limits<u8>::max() * f64 { fr.z },
     };
 
     return perm[perm[perm[f.x] + f.y] + f.z] / 255.0f;
 
-    /*
-    const usize index = (f.x * 26317 + f.y * 137077 + f.z * 14161729) ^ f.x ^ f.y ^ f.z;
-    const usize ret = index % s_permutation.size();
-    return s_permutation[ret];
-    */
   }
+
+  glm::vec3 pick_gradient_color(gradient& grad, const f32 t) {
+    std::ranges::sort(grad, std::less<gradient_color>{});
+
+    if (grad.size() >= 2) {
+      for (usize i = 0; i < grad.size() - 1; ++i) {
+        if (t >= grad[i].delta && t <= grad[i + 1].delta) {
+          const f32 t0 = (t - grad[i].delta) / (grad[i + 1].delta - grad[i].delta);
+          return glm::mix(grad[i].color * grad[i].strength, grad[i + 1].color * grad[i + 1].strength, fade(t0));
+        }
+      }
+    }
+
+    return glm::vec3{ 0.0f };
+
+  }
+
 
 
 

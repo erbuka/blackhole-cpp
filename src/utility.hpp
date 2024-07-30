@@ -31,5 +31,22 @@ namespace bl {
   
   float random_noise(const glm::vec3 p);
 
+  struct gradient_color {
+    glm::vec3 color{};
+    f32 delta{};
+    f32 strength{ 1.0f };
+    bool deleted{ false };
+  };
+
+  constexpr bool operator<(const gradient_color& a, const gradient_color& b) {
+    return a.delta < b.delta;
+  }
+
+  using gradient = std::vector<gradient_color>;
+
+  glm::vec3 pick_gradient_color(gradient& grad, const f32 t);
+
+
+
 
 }
