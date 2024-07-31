@@ -25,7 +25,9 @@ namespace bl {
     void update();
 
 
-    [[nodiscard]] const glm::vec3 position() const { return _position; }
+    [[nodiscard]] f32 get_distance() { return _distance; } 
+
+    [[nodiscard]] const glm::vec3& position() const { return _position; }
     [[nodiscard]] const glm::vec3& forward() const { return _forward; }
     [[nodiscard]] const glm::vec3& right() const { return _right; }
     [[nodiscard]] const glm::vec3& up() const { return _up; }

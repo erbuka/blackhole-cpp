@@ -12,6 +12,8 @@
 
 #include <glad/glad.h>
 
+#include <glm/ext.hpp>
+
 namespace bl {
 
   // This I made up lol
@@ -33,10 +35,6 @@ namespace bl {
     return values;
     })();
 
-  static f32 fade(const f32 t) {
-    return t * t * t * (t * (6 * t - 15) + 10);
-  }
-
 
   static constexpr auto get_gl_shader_type(const shader_type type) {
     switch (type)
@@ -47,6 +45,12 @@ namespace bl {
     default: return 0;
     }
   }
+
+
+  f32 fade(const f32 t) {
+    return t * t * t * (t * (6 * t - 15) + 10);
+  }
+
 
   u32 load_texture_from_file(const std::string_view path) {
     const auto data = read_file(path);
@@ -59,7 +63,7 @@ namespace bl {
     i32 x, y, channels;
 
     stbi_set_flip_vertically_on_load(true);
-    float* img_data = stbi_loadf_from_memory(static_cast<const u8*>(data), size, &x, &y, &channels, 4);
+    f32* img_data = stbi_loadf_from_memory(static_cast<const u8*>(data), size, &x, &y, &channels, 4);
 
     u32 tex;
 
@@ -180,7 +184,7 @@ namespace bl {
 
   }
 
-  float random_noise(const glm::vec3 p) {
+  f32 random_noise(const glm::vec3 p) {
     const auto fr = glm::fract(p);
     const auto& perm = s_permutation;
     const glm::u8vec3 f{
@@ -193,23 +197,42 @@ namespace bl {
 
   }
 
-  glm::vec3 pick_gradient_color(gradient& grad, const f32 t) {
-    std::ranges::sort(grad, std::less<gradient_color>{});
 
-    if (grad.size() >= 2) {
-      for (usize i = 0; i < grad.size() - 1; ++i) {
-        if (t >= grad[i].delta && t <= grad[i + 1].delta) {
-          const f32 t0 = (t - grad[i].delta) / (grad[i + 1].delta - grad[i].delta);
-          return glm::mix(grad[i].color * grad[i].strength, grad[i + 1].color * grad[i + 1].strength, fade(t0));
+  glm::vec3 pick_gradient_color(entropic_gradient& grad, const f32 t) {
+
+    // Returns a tuple with the two colors that are being mixed, the t value between them, and the picked color
+    static constexpr auto pick = [](entropic_gradient& grad, const f32 t) -> auto {
+      if (grad.size() >= 2) {
+        for (usize i = 0; i < grad.size() - 1; ++i) {
+
+          const auto c0 = grad[i];
+          const auto c1 = grad[i + 1];
+
+          if (t >= c0.delta && t <= c1.delta) {
+            const f32 t0 = (t - c0.delta) / (c1.delta - c0.delta);
+            const auto picked = glm::mix(c0.color * c0.strength, c1.color * c1.strength, fade(t0));
+            const auto entropy = glm::mix(c0.entropy, c1.entropy, fade(t0));  
+            return std::tuple{ entropy, picked };
+          }
         }
       }
-    }
 
-    return glm::vec3{ 0.0f };
+      return std::tuple{ 0.0f, glm::vec3{ 0.0f } };
+    };
 
+
+    const auto tc = glm::clamp(t, 0.0f, 1.0f);
+
+    // Get the entropy of the gradient at the given t
+    const f32 entropy = std::get<0>(pick(grad, tc));
+
+    // Compute the offset which is a random value between -1 and 1 multiplied by the entropy
+    const f32 offset = entropy * glm::linearRand(-1.0f, 1.0f);
+
+    // Return the color at the given t with the offset
+    // Note that if entropy is 0, the offset will be 0 as well, and the color will be the same as the one at t
+    return std::get<1>(pick(grad, tc + offset));    
   }
-
-
 
 
 }

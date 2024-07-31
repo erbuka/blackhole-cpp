@@ -29,22 +29,24 @@
 namespace bl {
 
   struct frame {
-    float elapsed_time;
-    float delta_time;
+    f32 elapsed_time;
+    f32 delta_time;
   };
 
-  static constexpr usize s_bh_disk_tex_size = 256;
+  static constexpr usize s_bh_disk_tex_definition = 64;
 
   static glm::vec2 get_mouse_pos();
   static glm::ivec2 get_window_size();
   static void resize();
   static void initialize();
   static void main_loop(const frame& frm);
-  static std::vector<glm::vec3> generate_accretion_disk_texture_data(const usize size);
+  static std::vector<glm::vec3> generate_accretion_disk_texture_data(const glm::u64vec3 size);
   static void regenerate_accretion_disk_texture();
 
 
   static void gl_debug_proc(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam);
+
+
   static void glfw_window_size_cb(GLFWwindow* window, int width, int height);
   static void glfw_cursor_pos_cb(GLFWwindow* window, double xpos, double ypos);
   static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods);
@@ -74,6 +76,8 @@ namespace bl {
 
   static struct {
 
+    u32 version{ 1 };
+
     f32 blackhole_radius{ 30.0f };
     f32 blackhole_disk_distance_factor{ 3.0f };
     f32 blackhole_disk_width{ 150.0f };
@@ -81,16 +85,23 @@ namespace bl {
     f32 blackhole_disk_lightness{ 0.2f };
     f32 blackhole_disk_rotation_factor{ 0.2f };
 
+    u64 blackhole_disk_noise_volume_width{ 64 }; // The width the the 3D texture, the height and depth are constant
+
     glm::vec2 blackhole_disk_noise_easing{ 0.35f, 0.75f };
 
-    gradient blackhole_disk_gradient = {
-      gradient_color{.color = glm::vec3{0.0f}, .delta = {0.0f} },
-      gradient_color{.color = glm::vec3{1.0f}, .delta = {1.0f} },
+    entropic_gradient blackhole_disk_gradient = {
+      entropic_gradient_color{.color = glm::vec3{1.0f, 0.0f, 0.0f}, .delta = {0.0f} },
+      entropic_gradient_color{.color = glm::vec3{0.0f, 1.0f, 0.0f}, .delta = {0.2f} },
+      entropic_gradient_color{.color = glm::vec3{0.0f, 0.0f, 1.0f}, .delta = {0.4f} },
+      entropic_gradient_color{.color = glm::vec3{0.0f, 1.0f, 1.0f}, .delta = {0.6f} },
+      entropic_gradient_color{.color = glm::vec3{1.0f, 1.0f, 0.0f}, .delta = {0.8f} },
+      entropic_gradient_color{.color = glm::vec3{0.0f}, .delta = {1.0f} },
     };
 
     f32 bloom_threshold{ 1.0f };
     f32 bloom_knee{ 0.2f };
     f32 bloom_strength{ 1.0f };
+    f32 exposure{ 1.0f };
 
   } s_config;
 
@@ -169,9 +180,6 @@ namespace bl {
     glTextureParameteri(s_app_data.tx_render, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTextureParameteri(s_app_data.tx_render, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-    // Temp
-    //glTextureSubImage2D(s_app_data.tx_render, 0, 0, 0, ws.x, ws.y, GL_RED, GL_UNSIGNED_BYTE, std::vector<u8>(ws.x * ws.y, 255).data());
-
   }
 
   static void initialize() {
@@ -242,36 +250,39 @@ namespace bl {
   // This can take quite sometime to process, so it's better to make it asynchronous
   // We'll collect the result (future) in the mainloop when available and replace the texture
   static void regenerate_accretion_disk_texture() {
-
     s_app_data.accretion_disk_texture_data = std::async(std::launch::async, [] {
-      return generate_accretion_disk_texture_data(s_bh_disk_tex_size);
+      return generate_accretion_disk_texture_data({ s_config.blackhole_disk_noise_volume_width, s_bh_disk_tex_definition, s_bh_disk_tex_definition });
       });
   }
 
   // Had to implement my own perlin noise because I coundn't really control repetition of glm::perlin
-  static std::vector<glm::vec3> generate_accretion_disk_texture_data(const usize size) {
+  static std::vector<glm::vec3> generate_accretion_disk_texture_data(const glm::u64vec3 size) {
+
     std::vector<glm::vec3> data;
-    data.resize(size * size * size);
+    data.resize(size.x * size.y * size.z);
 
-    const auto z_range = std::views::iota(usize{ 0 }, size);
+    const auto z_range = std::views::iota(usize{ 0 }, size.z);
 
-    std::for_each(std::execution::par_unseq, z_range.begin(), z_range.end(), [&data, size](const auto z) {
-      for (const auto y : std::views::iota(usize{ 0 }, size))
-        for (const auto x : std::views::iota(usize{ 0 }, size)) {
-          const auto idx = z * size * size + y * size + x;
+    // The noise will repeat on the x axis, so we'll use that to calculate the pitch/frequency
+    const f32 divider = size.x;
+
+    std::for_each(std::execution::par_unseq, z_range.begin(), z_range.end(), [&](const auto z) {
+      for (const auto y : std::views::iota(usize{ 0 }, size.y))
+        for (const auto x : std::views::iota(usize{ 0 }, size.x)) {
+          const auto idx = z * size.y * size.x + y * size.x + x;
           const glm::vec3 v = { x , y , z };
 
           static constexpr u32 octaves = 8;
-          static constexpr f32 persistance = 0.75f;
+          static constexpr f32 persistance = 1.0f;
           f32 mag{ 1.0f }, max{ 0.0f }, val{ 0.0f };
 
           for (const auto o : std::views::iota(u32{ 0 }, octaves)) {
             const auto frequency = 1 << o;
-            const f32 pitch = size / static_cast<f32>(frequency);
-            const auto norm = v / static_cast<f32>(size);
+            const f32 pitch = divider / static_cast<f32>(frequency);
+            const auto norm = v / divider;
 
-            const auto p0 = (glm::floor(v / pitch) * pitch) / static_cast<f32>(size);
-            const auto p1 = p0 + pitch / static_cast<f32>(size);
+            const auto p0 = (glm::floor(v / pitch) * pitch) / divider;
+            const auto p1 = p0 + pitch / divider;
 
             const f32 n000 = random_noise({ p0.x, p0.y, p0.z });
             const f32 n001 = random_noise({ p1.x, p0.y, p0.z });
@@ -283,7 +294,7 @@ namespace bl {
             const f32 n111 = random_noise({ p1.x, p1.y, p1.z });
 
             const auto tl = (norm - p0) / (p1 - p0);
-            const auto t = tl * tl * tl * (tl * (tl * 6.0f - 15.0f) + 10.0f);
+            const auto t = tl * tl * tl * (tl * (tl * 6.0f - 15.0f) + 10.0f); // TODO: make "fade func" public
 
             const auto f0x = glm::mix(n000, n001, t.x);
             const auto f1x = glm::mix(n010, n011, t.x);
@@ -300,28 +311,23 @@ namespace bl {
             mag *= persistance;
           }
 
-          // Attenuate the final value based on the distance from the center
-
+          // Apply a configurable smoothstep to the noise before picking a color
           const auto nval = glm::smoothstep(s_config.blackhole_disk_noise_easing.x, s_config.blackhole_disk_noise_easing.y, val / max);
 
+          // Pick a color from the gradient based on the distance from the center,
+          // and add some entropy to the gradient selection. This helps getting a more natural 
+          // transition between colors which otherwise would be too sharp. For the entropy,
+          // I'll just use simple random noise
 
-
-          /** Approach 1 -> Color based on the value of the noise */
+          // TODO: replace rand() with a better random number generator
+          const f32 g0 = v.z / static_cast<f32>(size.z);
           /*
-          glm::vec2 center_yz{ size / 2, size / 2 };
-          glm::vec2 v_yz{ v.y, v.z };
-
-          const f32 distance = glm::length(center_yz - v_yz);
-          const f32 factor = glm::clamp(1.0f - distance * 2.0f / size, 0.0f, 1.0f); // This is linear
-          const f32 attenuation = glm::smoothstep(0.0f, s_config.blackhole_disk_height / s_config.blackhole_disk_width * (1.0f - nval), factor);
-
-          data[idx] = pick_gradient_color(s_config.blackhole_disk_gradient, attenuation * nval);
+          const f32 edge0 = glm::max(0.0f, g0 - entropy);
+          const f32 edge1 = glm::min(1.0f, g0 + entropy);
+          const f32 g1 = std::clamp(glm::mix(edge0, edge1, rand() / f32(RAND_MAX)), 0.0f, 1.0f);
           */
 
-
-          /** Approach 2 -> Color based on the distance from the center */
-          data[idx] = pick_gradient_color(s_config.blackhole_disk_gradient, v.z / static_cast<f32>(size)) * nval * random_noise(v);
-
+          data[idx] = pick_gradient_color(s_config.blackhole_disk_gradient, g0) * nval;
 
         }
       });
@@ -346,8 +352,8 @@ namespace bl {
       glDeleteTextures(1, &tex);
 
       glCreateTextures(GL_TEXTURE_3D, 1, &tex);
-      glTextureStorage3D(tex, 1, GL_RGB16F, s_bh_disk_tex_size, s_bh_disk_tex_size, s_bh_disk_tex_size);
-      glTextureSubImage3D(tex, 0, 0, 0, 0, s_bh_disk_tex_size, s_bh_disk_tex_size, s_bh_disk_tex_size, GL_RGB, GL_FLOAT, data.data());
+      glTextureStorage3D(tex, 1, GL_RGB16F, s_config.blackhole_disk_noise_volume_width, s_bh_disk_tex_definition, s_bh_disk_tex_definition);
+      glTextureSubImage3D(tex, 0, 0, 0, 0, s_config.blackhole_disk_noise_volume_width, s_bh_disk_tex_definition, s_bh_disk_tex_definition, GL_RGB, GL_FLOAT, data.data());
 
       glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
       glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -412,8 +418,9 @@ namespace bl {
 
 
       glUseProgram(s_app_data.prg_blit);
-      glProgramUniform1i(s_app_data.prg_blit, glGetUniformLocation(s_app_data.prg_blit, "uTexture"), 0);
-      glProgramUniform1i(s_app_data.prg_blit, glGetUniformLocation(s_app_data.prg_blit, "uBloom"), 1);
+      glUniform1i(glGetUniformLocation(s_app_data.prg_blit, "uTexture"), 0);
+      glUniform1i(glGetUniformLocation(s_app_data.prg_blit, "uBloom"), 1);
+      glUniform1f(glGetUniformLocation(s_app_data.prg_blit, "uExposure"), s_config.exposure);
 
       glBindVertexArray(s_app_data.va_blit);
       glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -448,6 +455,17 @@ namespace bl {
 
       if (ImGui::CollapsingHeader("Accretion Disk Volume", ImGuiTreeNodeFlags_DefaultOpen)) {
 
+        static const u64 s_bh_tex_disk_max_width = s_bh_disk_tex_definition * 8;
+
+        ImGui::DragScalar("Volume Width", ImGuiDataType_U64,
+          &s_config.blackhole_disk_noise_volume_width,
+          1,
+          &s_bh_disk_tex_definition,
+          &s_bh_tex_disk_max_width,
+          0,
+          ImGuiSliderFlags_AlwaysClamp);
+
+
         ImGui::DragFloatRange2("Noise Easing (Smoothstep)",
           &s_config.blackhole_disk_noise_easing.x,
           &s_config.blackhole_disk_noise_easing.y,
@@ -469,7 +487,11 @@ namespace bl {
 
           ImGui::SameLine();
           ImGui::SetNextItemWidth(100);
-          ImGui::DragFloat("DLT", &grad_color.delta, 0.001f, 0.0f, 1.0f);
+          ImGui::DragFloat("ENT", &grad_color.entropy, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp); 
+
+          ImGui::SameLine();
+          ImGui::SetNextItemWidth(100);
+          ImGui::DragFloat("DLT", &grad_color.delta, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 
           ImGui::SameLine();
           ImGui::SetNextItemWidth(100);
@@ -505,6 +527,7 @@ namespace bl {
         ImGui::DragFloat("Bloom Threshold", &s_config.bloom_threshold, 0.01f);
         ImGui::DragFloat("Bloom Knee", &s_config.bloom_knee, 0.01f);
         ImGui::DragFloat("Bloom Strength", &s_config.bloom_strength, 0.01f);
+        ImGui::DragFloat("Exposure", &s_config.exposure, 0.01f);
       }
 
       ImGui::End();
@@ -548,7 +571,6 @@ namespace bl {
     glfwSetWindowSizeCallback(s_app_data.window, glfw_window_size_cb);
     glfwSetCursorPosCallback(s_app_data.window, glfw_cursor_pos_cb);
     glfwSetMouseButtonCallback(s_app_data.window, glfw_mouse_button_cb);
-
     initialize();
 
     const auto start_time = clock_t::now();
@@ -559,8 +581,8 @@ namespace bl {
     while (!glfwWindowShouldClose(s_app_data.window))
     {
       curr_time = clock_t::now();
-      const std::chrono::duration<float> delta = curr_time - prev_time;
-      const std::chrono::duration<float> elapsed = curr_time - start_time;
+      const std::chrono::duration<f32> delta = curr_time - prev_time;
+      const std::chrono::duration<f32> elapsed = curr_time - start_time;
       prev_time = curr_time;
 
       main_loop({

@@ -29,24 +29,24 @@ namespace bl {
 
   std::vector<u8> read_file(const std::string_view path);
   
-  float random_noise(const glm::vec3 p);
+  f32 random_noise(const glm::vec3 p);
+  f32 fade(const f32 t);
 
-  struct gradient_color {
+  struct entropic_gradient_color {
     glm::vec3 color{};
     f32 delta{};
     f32 strength{ 1.0f };
-    bool deleted{ false };
+    f32 entropy{ 0.0f };
+    bool deleted{false};
   };
 
-  constexpr bool operator<(const gradient_color& a, const gradient_color& b) {
+  constexpr bool operator<(const entropic_gradient_color& a, const entropic_gradient_color& b) {
     return a.delta < b.delta;
   }
 
-  using gradient = std::vector<gradient_color>;
+  using entropic_gradient = std::vector<entropic_gradient_color>;
 
-  glm::vec3 pick_gradient_color(gradient& grad, const f32 t);
-
-
+  glm::vec3 pick_gradient_color(entropic_gradient& grad, const f32 t);
 
 
 }
