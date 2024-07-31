@@ -364,6 +364,7 @@ namespace bl {
 
     }
 
+
     // Run compute shader 
     {
       const auto& cam = s_app_data.cam;

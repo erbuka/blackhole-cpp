@@ -43,7 +43,7 @@ vec4 sampleBackground(Ray ray) {
     return texture(uBackground, uv);
 }
 
-/*
+
 vec3 limit(vec3 v, float maxLen) {
   float len = min(maxLen, length(v));
   if(len > 0) {
@@ -52,7 +52,7 @@ vec3 limit(vec3 v, float maxLen) {
     return vec3(0.0);
   }
 }
-*/
+
 
 vec4 traceRayPath(Ray ray) {
 

@@ -95,6 +95,7 @@ namespace bl {
       i32 log_len;
       std::string info_log;
 
+
       glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &log_len);
 
       info_log.resize(log_len, 0);
@@ -104,7 +105,6 @@ namespace bl {
 
       return 0;
     }
-
 
     return shader;
 
