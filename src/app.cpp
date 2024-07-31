@@ -293,9 +293,9 @@ namespace bl {
             const f32 n110 = random_noise({ p0.x, p1.y, p1.z });
             const f32 n111 = random_noise({ p1.x, p1.y, p1.z });
 
-            const auto tl = (norm - p0) / (p1 - p0);
-            const auto t = tl * tl * tl * (tl * (tl * 6.0f - 15.0f) + 10.0f); // TODO: make "fade func" public
-
+            const auto t = fade((norm - p0) / (p1 - p0));
+            //const auto t = tl * tl * tl * (tl * (tl * 6.0f - 15.0f) + 10.0f); // TODO: make "fade func" public
+            
             const auto f0x = glm::mix(n000, n001, t.x);
             const auto f1x = glm::mix(n010, n011, t.x);
             const auto f2x = glm::mix(n100, n101, t.x);
@@ -311,10 +311,10 @@ namespace bl {
             mag *= persistance;
           }
 
-          // Apply a configurable smoothstep to the noise
+          // Apply a configurable smoothstep to the noise 
           const auto nval = glm::smoothstep(s_config.blackhole_disk_noise_easing.x, s_config.blackhole_disk_noise_easing.y, val / max);
 
-          // Compute two factors on the z and y axis
+          // Compute two factors on the z and y axis (between 0 and 1)
           const f32 tz = v.z / static_cast<f32>(size.z);
           const f32 ty = std::abs(v.y / static_cast<f32>(size.y) * 2.0f - 1.0f);
 

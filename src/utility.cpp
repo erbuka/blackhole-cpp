@@ -47,10 +47,6 @@ namespace bl {
   }
 
 
-  f32 fade(const f32 t) {
-    return t * t * t * (t * (6 * t - 15) + 10);
-  }
-
 
   u32 load_texture_from_file(const std::string_view path) {
     const auto data = read_file(path);

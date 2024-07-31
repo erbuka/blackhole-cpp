@@ -26,11 +26,9 @@ namespace bl {
 
 
   std::string read_text_file(const std::string_view path);
-
   std::vector<u8> read_file(const std::string_view path);
   
   f32 random_noise(const glm::vec3 p);
-  f32 fade(const f32 t);
 
   struct entropic_gradient_color {
     glm::vec4 color{};
@@ -43,6 +41,9 @@ namespace bl {
   constexpr bool operator<(const entropic_gradient_color& a, const entropic_gradient_color& b) {
     return a.delta < b.delta;
   }
+
+  template<typename T> requires requires(T t) { t * T{1.0f}; t + t; }
+  T fade(const T& t) { return t * t * t * (t * (t * T(6) - T(15)) + T(10)); }
 
   using entropic_gradient = std::vector<entropic_gradient_color>;
 
