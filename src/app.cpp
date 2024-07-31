@@ -40,7 +40,7 @@ namespace bl {
   static void resize();
   static void initialize();
   static void main_loop(const frame& frm);
-  static std::vector<glm::vec3> generate_accretion_disk_texture_data(const glm::u64vec3 size);
+  static std::vector<glm::vec4> generate_accretion_disk_texture_data(const glm::u64vec3 size);
   static void regenerate_accretion_disk_texture();
 
 
@@ -70,7 +70,7 @@ namespace bl {
     bool camera_control_active{ false };
     glm::vec2 prev_mouse_pos;
 
-    std::future<std::vector<glm::vec3>> accretion_disk_texture_data;
+    std::future<std::vector<glm::vec4>> accretion_disk_texture_data;
 
   } s_app_data;
 
@@ -90,12 +90,12 @@ namespace bl {
     glm::vec2 blackhole_disk_noise_easing{ 0.35f, 0.75f };
 
     entropic_gradient blackhole_disk_gradient = {
-      entropic_gradient_color{.color = glm::vec3{1.0f, 0.0f, 0.0f}, .delta = {0.0f} },
-      entropic_gradient_color{.color = glm::vec3{0.0f, 1.0f, 0.0f}, .delta = {0.2f} },
-      entropic_gradient_color{.color = glm::vec3{0.0f, 0.0f, 1.0f}, .delta = {0.4f} },
-      entropic_gradient_color{.color = glm::vec3{0.0f, 1.0f, 1.0f}, .delta = {0.6f} },
-      entropic_gradient_color{.color = glm::vec3{1.0f, 1.0f, 0.0f}, .delta = {0.8f} },
-      entropic_gradient_color{.color = glm::vec3{0.0f}, .delta = {1.0f} },
+      entropic_gradient_color{.color = glm::vec4{0.0f, 0.0f, 1.0f, 1.0f}, .delta = {0.0f} },
+      entropic_gradient_color{.color = glm::vec4{0.0f, 1.0f, 0.0f, 1.0f}, .delta = {0.2f} },
+      entropic_gradient_color{.color = glm::vec4{1.0f, 0.0f, 0.0f, 1.0f}, .delta = {0.4f} },
+      entropic_gradient_color{.color = glm::vec4{0.0f, 0.0f, 1.0f, 1.0f}, .delta = {0.6f} },
+      entropic_gradient_color{.color = glm::vec4{0.0f, 1.0f, 1.0f, 1.0f}, .delta = {0.8f} },
+      entropic_gradient_color{.color = glm::vec4{0.0f}, .delta = {1.0f} },
     };
 
     f32 bloom_threshold{ 1.0f };
@@ -256,9 +256,9 @@ namespace bl {
   }
 
   // Had to implement my own perlin noise because I coundn't really control repetition of glm::perlin
-  static std::vector<glm::vec3> generate_accretion_disk_texture_data(const glm::u64vec3 size) {
+  static std::vector<glm::vec4> generate_accretion_disk_texture_data(const glm::u64vec3 size) {
 
-    std::vector<glm::vec3> data;
+    std::vector<glm::vec4> data;
     data.resize(size.x * size.y * size.z);
 
     const auto z_range = std::views::iota(usize{ 0 }, size.z);
@@ -311,23 +311,19 @@ namespace bl {
             mag *= persistance;
           }
 
-          // Apply a configurable smoothstep to the noise before picking a color
+          // Apply a configurable smoothstep to the noise
           const auto nval = glm::smoothstep(s_config.blackhole_disk_noise_easing.x, s_config.blackhole_disk_noise_easing.y, val / max);
 
-          // Pick a color from the gradient based on the distance from the center,
-          // and add some entropy to the gradient selection. This helps getting a more natural 
-          // transition between colors which otherwise would be too sharp. For the entropy,
-          // I'll just use simple random noise
+          // Compute two factors on the z and y axis
+          const f32 tz = v.z / static_cast<f32>(size.z);
+          const f32 ty = std::abs(v.y / static_cast<f32>(size.y) * 2.0f - 1.0f);
 
-          // TODO: replace rand() with a better random number generator
-          const f32 g0 = v.z / static_cast<f32>(size.z);
-          /*
-          const f32 edge0 = glm::max(0.0f, g0 - entropy);
-          const f32 edge1 = glm::min(1.0f, g0 + entropy);
-          const f32 g1 = std::clamp(glm::mix(edge0, edge1, rand() / f32(RAND_MAX)), 0.0f, 1.0f);
-          */
+          // The height of the disk should decrease as we move away from the center
+          const float distance_falloff = fade((1.0f - tz) * (1.0f - ty));
 
-          data[idx] = pick_gradient_color(s_config.blackhole_disk_gradient, g0) * nval;
+          // Use the z factor to pick a color from the gradient
+          // Use nval as the density value, multiplied by the distance falloff
+          data[idx] = pick_gradient_color(s_config.blackhole_disk_gradient, tz) * glm::vec4({ 1.0f, 1.0f, 1.0f, nval * distance_falloff });
 
         }
       });
@@ -352,8 +348,8 @@ namespace bl {
       glDeleteTextures(1, &tex);
 
       glCreateTextures(GL_TEXTURE_3D, 1, &tex);
-      glTextureStorage3D(tex, 1, GL_RGB16F, s_config.blackhole_disk_noise_volume_width, s_bh_disk_tex_definition, s_bh_disk_tex_definition);
-      glTextureSubImage3D(tex, 0, 0, 0, 0, s_config.blackhole_disk_noise_volume_width, s_bh_disk_tex_definition, s_bh_disk_tex_definition, GL_RGB, GL_FLOAT, data.data());
+      glTextureStorage3D(tex, 1, GL_RGBA16F, s_config.blackhole_disk_noise_volume_width, s_bh_disk_tex_definition, s_bh_disk_tex_definition);
+      glTextureSubImage3D(tex, 0, 0, 0, 0, s_config.blackhole_disk_noise_volume_width, s_bh_disk_tex_definition, s_bh_disk_tex_definition, GL_RGBA, GL_FLOAT, data.data());
 
       glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
       glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -480,7 +476,7 @@ namespace bl {
           ImGui::PushID(i++);
 
           ImGui::SetNextItemWidth(200);
-          ImGui::ColorEdit3("", glm::value_ptr(grad_color.color), ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_Float);
+          ImGui::ColorEdit4("", glm::value_ptr(grad_color.color), ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_Float);
 
           ImGui::SameLine();
           ImGui::SetNextItemWidth(100);

@@ -63,6 +63,7 @@ vec4 traceRayPath(Ray ray) {
   float adMax2 = pow(uBHRadius * uBHDiskDistanceFactor + uBHDiskWidth, 2.0);    // Squared outer radius of the accretion disk
 
   float dt = 1.0;
+  float density = 0.0;
 
   for(int i = 0; i < 1000; ++i) {
     vec3 n = -ray.origin;
@@ -87,7 +88,13 @@ vec4 traceRayPath(Ray ray) {
         float tz = (r2 - adMin2) / (adMax2 - adMin2);
         float ty = (ray.origin.y / uBHDiskHeight) * 0.5 + 0.5;
         // float s = (texture(uAccretionDisk, vec3(tx, ty, tz)).r) / (uBHDiskWidth * uBHDiskHeight * uBHRadius) * uBHDiskLightness;
-        radiance += (texture(uAccretionDisk, vec3(tx, ty, tz)).rgb) * uBHDiskLightness * LIGHTNESS_MULTIPLIER;
+
+        vec4 diskSample = texture(uAccretionDisk, vec3(tx, ty, tz));
+        vec3 diskColor = diskSample.rgb;
+        float diskDensity = diskSample.a;
+
+        radiance += diskColor * diskDensity * uBHDiskLightness * exp(-density);
+        density += diskDensity;
       }
 
       float bending = uBHRadius * dt / r2;
@@ -97,7 +104,7 @@ vec4 traceRayPath(Ray ray) {
 
   }
   
-  return sampleBackground(ray) + vec4(limit(radiance, LIGHTNESS_CAP), 1.0);
+  return sampleBackground(ray) * exp(-density) + vec4(limit(radiance, LIGHTNESS_CAP), 1.0);
 
 }
 

@@ -33,7 +33,7 @@ namespace bl {
   f32 fade(const f32 t);
 
   struct entropic_gradient_color {
-    glm::vec3 color{};
+    glm::vec4 color{};
     f32 delta{};
     f32 strength{ 1.0f };
     f32 entropy{ 0.0f };
@@ -46,7 +46,7 @@ namespace bl {
 
   using entropic_gradient = std::vector<entropic_gradient_color>;
 
-  glm::vec3 pick_gradient_color(entropic_gradient& grad, const f32 t);
+  glm::vec4 pick_gradient_color(entropic_gradient& grad, const f32 t);
 
 
 }

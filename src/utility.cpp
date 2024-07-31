@@ -198,10 +198,10 @@ namespace bl {
   }
 
 
-  glm::vec3 pick_gradient_color(entropic_gradient& grad, const f32 t) {
+  glm::vec4 pick_gradient_color(entropic_gradient& grad, const f32 t) {
 
     // Returns a tuple with the two colors that are being mixed, the t value between them, and the picked color
-    static constexpr auto pick = [](entropic_gradient& grad, const f32 t) -> auto {
+    static constexpr auto pick = [](entropic_gradient& grad, const f32 t) -> std::tuple<f32, glm::vec4> { 
       if (grad.size() >= 2) {
         for (usize i = 0; i < grad.size() - 1; ++i) {
 
@@ -217,9 +217,10 @@ namespace bl {
         }
       }
 
-      return std::tuple{ 0.0f, glm::vec3{ 0.0f } };
+      return std::tuple{ 0.0f, glm::vec4{ 0.0f } };
     };
 
+    std::ranges::sort(grad, std::less{}); 
 
     const auto tc = glm::clamp(t, 0.0f, 1.0f);
 
