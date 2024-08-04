@@ -19,7 +19,7 @@ namespace json::internal {
   }
 
 
-  json_value parser::parse() {
+  value parser::parse() {
 
     parser_state state{ parser_state::none };
 
@@ -36,13 +36,13 @@ namespace json::internal {
           state = parser_state::object;
         }
         else if (tok == token_types::null_value{}) {
-          return json_null{};
+          return null{};
         }
         else if (auto str = std::get_if<token_types::string_literal>(&tok); str) {
-          return json_string{ str->value };
+          return string{ str->value };
         }
         else if (auto num = std::get_if<token_types::number_literal>(&tok); num) {
-          return json_number{ num->value };
+          return number{ num->value };
         }
         else {
           throw_error("Unexpected token");
@@ -51,7 +51,7 @@ namespace json::internal {
       }
       else if (state == parser_state::array) {
 
-        json_array array_stack;
+        array array_stack;
 
         if (_lexer.peek_token() == token_types::close_square{}) {
           _lexer.next_token(); // Consume close square
@@ -71,7 +71,7 @@ namespace json::internal {
       }
       else if (state == parser_state::object) {
 
-        json_object object_stack;
+        object object_stack;
 
         if (_lexer.peek_token() == token_types::close_curly{}) {
           _lexer.next_token(); // Consume close curly

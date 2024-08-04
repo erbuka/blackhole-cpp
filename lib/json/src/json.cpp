@@ -23,20 +23,20 @@ namespace json {
 
 
 
-  std::string json_value::dump() const {
+  std::string value::dump() const {
     return std::visit<std::string>([]<typename T>(const T & val) {
-      if constexpr (std::is_same_v<T, json_null>) {
+      if constexpr (std::is_same_v<T, null>) {
         return "null";
       }
-      else if constexpr (std::is_same_v<T, json_string>) {
+      else if constexpr (std::is_same_v<T, string>) {
         std::stringstream ss;
         ss << std::quoted(val.value());
         return ss.str();
       }
-      else if constexpr (std::is_same_v<T, json_number>) {
+      else if constexpr (std::is_same_v<T, number>) {
         return std::to_string(val.value());
       }
-      else if constexpr (std::is_same_v<T, json_object>) {
+      else if constexpr (std::is_same_v<T, object>) {
         std::string result;
 
         const auto dumped = val | std::views::transform([](const auto& keyVal) { 
@@ -52,7 +52,7 @@ namespace json {
         result.append("}");
         return result;
       }
-      else if constexpr (std::is_same_v<T, json_array>) {
+      else if constexpr (std::is_same_v<T, array>) {
         std::string result;
 
         const auto dumped = val | std::views::transform([](const auto& el) { return el.dump(); });
@@ -70,7 +70,7 @@ namespace json {
         return "unknown";
         //static_assert(false, "non-exhaustive visitor");
       }
-    }, static_cast<json_value_variant>(*this));
+    }, static_cast<value_variant_t>(*this));
   }
 
 }

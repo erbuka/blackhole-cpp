@@ -10,7 +10,7 @@ namespace json::internal {
   public:
     parser(lexer& lex) : _lexer(lex) {}
 
-    json_value parse();
+    value parse();
 
   private:
     lexer& _lexer;
