@@ -41,6 +41,9 @@ namespace json::internal {
         else if (auto str = std::get_if<token_types::string_literal>(&tok); str) {
           return string{ str->value };
         }
+        else if(auto bln = std::get_if<token_types::boolean_literal>(&tok); bln) {
+          return boolean{ bln->value };
+        }
         else if (auto num = std::get_if<token_types::number_literal>(&tok); num) {
           return number{ num->value };
         }

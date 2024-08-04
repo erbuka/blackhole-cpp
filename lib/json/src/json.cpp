@@ -28,6 +28,9 @@ namespace json {
       if constexpr (std::is_same_v<T, null>) {
         return "null";
       }
+      else if constexpr (std::is_same_v<T, boolean>) {
+        return val.value() ? "true" : "false";
+      }
       else if constexpr (std::is_same_v<T, string>) {
         std::stringstream ss;
         ss << std::quoted(val.value());

@@ -21,6 +21,8 @@ bool parse_test(const std::string_view src, const json::value comp) {
 
 int main() {
 
+  json::value val("Hello, World!");
+
   try {
     ASSERT_TRUE(parse_test("1", json::number(1)));
     ASSERT_TRUE(parse_test("\"Hello, World!\"", json::string("Hello, World!")));
@@ -29,18 +31,18 @@ int main() {
     ASSERT_FALSE(parse_test("\"null\"", json::null{}));
 
     ASSERT_TRUE(parse_test("[]", json::array{}));
-    ASSERT_TRUE(parse_test("[1, null, \"Hello\"]", json::array{ 1, nullptr, "Hello" }));
-    ASSERT_FALSE(parse_test("[1, null, \"Hello\"]", json::array{ "1", nullptr, "Hello" }));
+    ASSERT_TRUE(parse_test("[1, null, \"Hello\", false]", json::array{ 1, nullptr, "Hello", false }));
+    ASSERT_FALSE(parse_test("[1, null, \"Hello\", true]", json::array{ "1", nullptr, "Hello", true }));
 
     ASSERT_TRUE(parse_test("{}", json::object()));
-    ASSERT_TRUE(parse_test("{\"a\":1}", json::object({ {"a", 1} })));
+    ASSERT_TRUE(parse_test("{\"a\":1, \"b\" : false}", json::object({ {"a", 1}, { "b", false } })));
     ASSERT_TRUE(parse_test("{\"a\":1, \"b\":null}", json::object({ {"a", 1}, {"b", nullptr} })));
     ASSERT_TRUE(parse_test("[{\"a\":1, \"b\":null}]", json::array({ json::object({ {"a", 1}, {"b", nullptr} }) })));
 
     {
       ASSERT_TRUE(parse_test("[{}]", json::array({ json::object{} })));
-      ASSERT_TRUE(parse_test("[[]]", json::array{{ json::array{} }} ));
-      ASSERT_TRUE(parse_test("[[1, 2, 3]]", json::array{{ json::array{1, 2, 3} }} ));
+      ASSERT_TRUE(parse_test("[[]]", json::array{ { json::array{} } }));
+      ASSERT_TRUE(parse_test("[[1, 2, 3]]", json::array{ { json::array{1, 2, 3} } }));
     }
     return 0;
 
