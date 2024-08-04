@@ -60,8 +60,6 @@ namespace bl {
   static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods);
 
 
-
-
   static struct {
     GLFWwindow* window{ nullptr };
 
