@@ -3,7 +3,6 @@
 #include <vector>
 
 #include <glm/glm.hpp>
-
 #include <types.hpp>
 
 namespace bl {

@@ -6,6 +6,7 @@
 #include <fstream>
 #include <algorithm>
 #include <ranges>
+#include <memory>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
@@ -16,7 +17,7 @@
 
 namespace bl {
 
-  // This I made up lol
+  // Permutation table for noise function, completaly made up, but primes are cool
   static constexpr auto s_permutation = ([] {
 
     constexpr usize s_samples = 256;
@@ -29,6 +30,7 @@ namespace bl {
       return state & 0xff;
       });
 
+    // Duplicate the values to make multidimensional noise easier
     std::ranges::copy(values | std::views::take(s_samples), values.begin() + s_samples);
     std::ranges::copy(values | std::views::take(s_samples), values.begin() + 2 * s_samples);
 
@@ -36,6 +38,7 @@ namespace bl {
     })();
 
 
+  // Constexpr maps when?
   static constexpr auto get_gl_shader_type(const shader_type type) {
     switch (type)
     {
@@ -59,7 +62,9 @@ namespace bl {
     i32 x, y, channels;
 
     stbi_set_flip_vertically_on_load(true);
-    f32* img_data = stbi_loadf_from_memory(static_cast<const u8*>(data), size, &x, &y, &channels, 4);
+
+    // std::out_ptr is a 
+    std::unique_ptr<f32, decltype([](f32* ptr) { stbi_image_free(ptr); })> img_data(stbi_loadf_from_memory(static_cast<const u8*>(data), size, &x, &y, &channels, 4));
 
     u32 tex;
 
@@ -69,9 +74,7 @@ namespace bl {
     glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-    glTextureSubImage2D(tex, 0, 0, 0, x, y, GL_RGBA, GL_FLOAT, img_data);
-
-    stbi_image_free(img_data);
+    glTextureSubImage2D(tex, 0, 0, 0, x, y, GL_RGBA, GL_FLOAT, img_data.get());
 
     return tex;
 

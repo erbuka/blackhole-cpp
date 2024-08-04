@@ -9,6 +9,9 @@
 #include <ranges>
 #include <execution>
 #include <future>
+#include <fstream>
+#include <filesystem>
+#include <map>
 
 #include <glm/glm.hpp>
 #include <glm/ext.hpp>
@@ -21,7 +24,9 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
-#include "bloom.hpp";
+#include "reflection.hpp"
+#include "config.hpp"
+#include "bloom.hpp"
 #include "camera.hpp"
 #include "utility.hpp"
 
@@ -33,12 +38,15 @@ namespace bl {
     f32 delta_time;
   };
 
+  static constexpr std::string_view s_configs_file = "config.cfg";
   static constexpr usize s_bh_disk_tex_definition = 64;
 
   static glm::vec2 get_mouse_pos();
   static glm::ivec2 get_window_size();
   static void resize();
   static void initialize();
+  static void load_configs();
+  static void save_configs();
   static void main_loop(const frame& frm);
   static std::vector<glm::vec4> generate_accretion_disk_texture_data(const glm::u64vec3 size);
   static void regenerate_accretion_disk_texture();
@@ -50,6 +58,8 @@ namespace bl {
   static void glfw_window_size_cb(GLFWwindow* window, int width, int height);
   static void glfw_cursor_pos_cb(GLFWwindow* window, double xpos, double ypos);
   static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods);
+
+
 
 
   static struct {
@@ -72,38 +82,16 @@ namespace bl {
 
     std::future<std::vector<glm::vec4>> accretion_disk_texture_data;
 
+    std::map<std::string, config> configs;
+    std::string selected_config_name;
+    std::array<char, 50> new_config_name{ 0 };
+
+    bool rendering_enabled{ true };
+    bool bloom_enabled{ true };
+
   } s_app_data;
 
-  static struct {
-
-    u32 version{ 1 };
-
-    f32 blackhole_radius{ 30.0f };
-    f32 blackhole_disk_distance_factor{ 3.0f };
-    f32 blackhole_disk_width{ 150.0f };
-    f32 blackhole_disk_height{ 5.0f };
-    f32 blackhole_disk_lightness{ 0.2f };
-    f32 blackhole_disk_rotation_factor{ 0.2f };
-
-    u64 blackhole_disk_noise_volume_width{ 64 }; // The width the the 3D texture, the height and depth are constant
-
-    glm::vec2 blackhole_disk_noise_easing{ 0.35f, 0.75f };
-
-    entropic_gradient blackhole_disk_gradient = {
-      entropic_gradient_color{.color = glm::vec4{0.0f, 0.0f, 1.0f, 1.0f}, .delta = {0.0f} },
-      entropic_gradient_color{.color = glm::vec4{0.0f, 1.0f, 0.0f, 1.0f}, .delta = {0.2f} },
-      entropic_gradient_color{.color = glm::vec4{1.0f, 0.0f, 0.0f, 1.0f}, .delta = {0.4f} },
-      entropic_gradient_color{.color = glm::vec4{0.0f, 0.0f, 1.0f, 1.0f}, .delta = {0.6f} },
-      entropic_gradient_color{.color = glm::vec4{0.0f, 1.0f, 1.0f, 1.0f}, .delta = {0.8f} },
-      entropic_gradient_color{.color = glm::vec4{0.0f}, .delta = {1.0f} },
-    };
-
-    f32 bloom_threshold{ 1.0f };
-    f32 bloom_knee{ 0.2f };
-    f32 bloom_strength{ 1.0f };
-    f32 exposure{ 1.0f };
-
-  } s_config;
+  static config s_config;
 
 
   static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods) {
@@ -168,6 +156,54 @@ namespace bl {
       std::string_view(message, length),
       ts);
   }
+
+  static void store_configs() {
+    const std::filesystem::path path{ s_configs_file };
+
+    std::ofstream out(path, std::ios_base::binary);
+
+  }
+
+  static void save_configs() {
+    std::ofstream out(std::filesystem::path{ s_configs_file });
+
+    write(out, s_app_data.configs.size());
+
+    for (const auto& [name, cfg] : s_app_data.configs) {
+      write(out, name);
+      reflect<config>::for_each_field_ptr([&]<typename Ptr>(Ptr ptr) {
+        write(out, cfg.*ptr);
+      });
+    }
+
+    out.close();
+
+  }
+
+  static void load_configs() {
+
+    s_app_data.configs = {};
+
+    std::ifstream in(std::filesystem::path{ s_configs_file });
+
+    if (!in.good()) {
+      return;
+    }
+
+    const usize count = read<usize>(in);
+
+    for (const auto i : std::views::iota(usize{ 0 }, count)) {
+      const auto name = read<std::string>(in);
+
+      config cfg;
+      reflect<config>::for_each_field(cfg, [&]<typename Ptr, typename Value>(Ptr ptr, Value value) {
+        cfg.*ptr = read<Value>(in);
+      });
+      s_app_data.configs[name] = std::move(cfg);
+    }
+
+  }
+
 
   static void resize() {
     const auto ws = get_window_size();
@@ -243,6 +279,8 @@ namespace bl {
       ImGui_ImplOpenGL3_Init("#version 130");
     }
 
+    load_configs();
+
     resize();
 
   }
@@ -266,6 +304,7 @@ namespace bl {
     // The noise will repeat on the x axis, so we'll use that to calculate the pitch/frequency
     const f32 divider = size.x;
 
+    // Range parallel foreach please (Hello CPP comittee)
     std::for_each(std::execution::par_unseq, z_range.begin(), z_range.end(), [&](const auto z) {
       for (const auto y : std::views::iota(usize{ 0 }, size.y))
         for (const auto x : std::views::iota(usize{ 0 }, size.x)) {
@@ -294,8 +333,7 @@ namespace bl {
             const f32 n111 = random_noise({ p1.x, p1.y, p1.z });
 
             const auto t = fade((norm - p0) / (p1 - p0));
-            //const auto t = tl * tl * tl * (tl * (tl * 6.0f - 15.0f) + 10.0f); // TODO: make "fade func" public
-            
+
             const auto f0x = glm::mix(n000, n001, t.x);
             const auto f1x = glm::mix(n010, n011, t.x);
             const auto f2x = glm::mix(n100, n101, t.x);
@@ -360,9 +398,8 @@ namespace bl {
 
     }
 
-
     // Run compute shader 
-    {
+    if(s_app_data.rendering_enabled) {
       const auto& cam = s_app_data.cam;
       const auto prg = s_app_data.prg_blackhole;
 
@@ -399,7 +436,11 @@ namespace bl {
     }
 
     // Apply bloom
-    const u32 tx_bloom = s_app_data.fx_bloom.apply(s_app_data.tx_render, s_config.bloom_threshold, s_config.bloom_knee, s_config.bloom_strength);
+
+
+    const u32 tx_bloom = s_app_data.bloom_enabled ?
+      s_app_data.fx_bloom.apply(s_app_data.tx_render, s_config.bloom_threshold, s_config.bloom_knee, s_config.bloom_strength) :
+      s_app_data.tx_render;
 
     // Blit texture to front buffer
     {
@@ -436,6 +477,58 @@ namespace bl {
 
       //ImGui::SetNextWindowPos({ 0, 0 });
       ImGui::Begin("Config");
+
+      if (ImGui::CollapsingHeader("Rendering", ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::Checkbox("Rendering Enabled", &s_app_data.rendering_enabled);
+        ImGui::Checkbox("Bloom Enabled", &s_app_data.bloom_enabled);
+      }
+
+      if (ImGui::CollapsingHeader("Configuration", ImGuiTreeNodeFlags_DefaultOpen)) {
+
+        ImGui::SetNextItemWidth(150);
+        if (ImGui::BeginCombo("Current Config", s_app_data.selected_config_name.c_str())) {
+
+          for (const auto& [name, cfg] : s_app_data.configs) {
+            if (ImGui::Selectable(name.c_str(), name == s_app_data.selected_config_name)) {
+              s_app_data.selected_config_name = name;
+            }
+          }
+
+          ImGui::EndCombo();
+        }
+
+        ImGui::SameLine();
+        if (ImGui::Button("Load") && s_app_data.configs.contains(s_app_data.selected_config_name)) {
+          s_config = s_app_data.configs[s_app_data.selected_config_name];
+          regenerate_accretion_disk_texture();
+        }
+
+        ImGui::SameLine();
+        if (ImGui::Button("Save") && s_app_data.configs.contains(s_app_data.selected_config_name)) {
+          s_app_data.configs[s_app_data.selected_config_name] = s_config;
+          save_configs();
+        }
+
+        ImGui::SameLine();
+        if (ImGui::Button("Delete")) {
+          s_app_data.configs.erase(s_app_data.selected_config_name);
+          s_app_data.selected_config_name.clear();
+          save_configs();
+        }
+
+        ImGui::SetNextItemWidth(150);
+        ImGui::InputText("Name", s_app_data.new_config_name.data(), s_app_data.new_config_name.size());
+
+        ImGui::SameLine();
+        if (ImGui::Button("New") && std::strlen(s_app_data.new_config_name.data())) {
+          const std::string name = s_app_data.new_config_name.data();
+          s_app_data.configs[name] = {};
+          s_app_data.selected_config_name = name;
+          save_configs();
+          s_app_data.new_config_name = { 0 };
+        }
+
+      }
 
       if (ImGui::CollapsingHeader("Black hole", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::DragFloat("Radius", &s_config.blackhole_radius);
@@ -484,7 +577,7 @@ namespace bl {
 
           ImGui::SameLine();
           ImGui::SetNextItemWidth(100);
-          ImGui::DragFloat("ENT", &grad_color.entropy, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp); 
+          ImGui::DragFloat("ENT", &grad_color.entropy, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 
           ImGui::SameLine();
           ImGui::SetNextItemWidth(100);
@@ -529,6 +622,9 @@ namespace bl {
 
       ImGui::End();
 
+
+
+
       ImGui::Render();
       ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
@@ -554,7 +650,7 @@ namespace bl {
 
 
     /* Create a windowed mode window and its OpenGL context */
-    s_app_data.window = glfwCreateWindow(1280, 800, "Hello World", NULL, NULL);
+    s_app_data.window = glfwCreateWindow(1280, 800, "Hello World", nullptr, nullptr);
     if (!s_app_data.window)
     {
       glfwTerminate();
