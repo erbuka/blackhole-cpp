@@ -30,7 +30,6 @@
 #include "camera.hpp"
 #include "utility.hpp"
 
-
 namespace bl {
 
   struct frame {
@@ -51,14 +50,11 @@ namespace bl {
   static std::vector<glm::vec4> generate_accretion_disk_texture_data(const glm::u64vec3 size);
   static void regenerate_accretion_disk_texture();
 
-
   static void gl_debug_proc(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam);
-
 
   static void glfw_window_size_cb(GLFWwindow* window, int width, int height);
   static void glfw_cursor_pos_cb(GLFWwindow* window, double xpos, double ypos);
   static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods);
-
 
   static struct {
     GLFWwindow* window{ nullptr };
