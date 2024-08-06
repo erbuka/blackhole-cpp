@@ -93,6 +93,7 @@ vec4 traceRayPath(Ray ray) {
         vec3 diskColor = diskSample.rgb;
         float diskDensity = diskSample.a;
 
+        // TODO: should probably multiply by dt even if now it's always 1
         radiance += diskColor * diskDensity * uBHDiskLightness * exp(-density);
         density += diskDensity;
       }
