@@ -25,6 +25,7 @@ namespace bl {
 
     template<std::size_t I>
     static constexpr auto& get_field_ptr() {
+      // TODO: try put this on the require clause
       static_assert(is_valid_field<typename std::tuple_element<I, field_list_type>::type>, "Not a valid field!");
       return std::get<I>(refl::field_list);
     }

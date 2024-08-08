@@ -21,47 +21,6 @@ namespace bl {
     compute
   };
 
-  template <typename T, usize N>
-  class static_vector {
-  public:
-
-    using storage_t = std::array<T, N>;
-    using iterator_t = std::ranges::iterator_t<storage_t>;
-
-    constexpr static_vector() = default;
-    constexpr static_vector(const std::initializer_list<T> init) : _size(init.size()) {
-      std::ranges::copy(init, _data.begin());
-    }
-
-    constexpr auto begin() { return _data.begin(); }
-    constexpr auto end() { return _data.begin() + _size; }
-
-    constexpr auto begin() const { return _data.begin(); }
-    constexpr auto end() const { return _data.begin() + _size; }
-
-    constexpr void push_back(const T& t) { _data[_size++] = t; }
-
-    constexpr void erase(iterator_t first, iterator_t last) {
-      const auto diff = last - first;
-
-      for (auto it0 = first, it1 = first + diff; it0 != end() && it1 != end(); ++it0, ++it1) {
-        *it0 = std::move(*it1);
-      }
-
-      _size -= diff;
-
-    }
-
-
-    T& operator[](const usize i) { return _data[i]; }
-    const T& operator[](const usize i) const { return _data[i]; }
-
-    constexpr usize size() const { return _size; }
-
-  private:
-    usize _size{ 0 };
-    std::array<T, N> _data{};
-  };
 
   u32 load_program(std::initializer_list<std::pair<shader_type, std::string_view>> sources);
 
@@ -114,6 +73,9 @@ namespace bl {
 
   f32 random_noise(const glm::vec3 p);
 
+  template<typename T> requires requires(T t) { t* T{ 1.0f }; t + t; }
+  T fade(const T& t) { return t * t * t * (t * (t * T(6) - T(15)) + T(10)); }
+
   struct entropic_gradient_color {
     glm::vec4 color{};
     f32 delta{};
@@ -122,14 +84,10 @@ namespace bl {
     bool deleted{ false };
   };
 
-  constexpr bool operator<(const entropic_gradient_color& a, const entropic_gradient_color& b) {
-    return a.delta < b.delta;
-  }
+  constexpr bool operator<(const entropic_gradient_color& a, const entropic_gradient_color& b) { return a.delta < b.delta; }
 
-  template<typename T> requires requires(T t) { t* T{ 1.0f }; t + t; }
-  T fade(const T& t) { return t * t * t * (t * (t * T(6) - T(15)) + T(10)); }
 
-  using entropic_gradient = static_vector<entropic_gradient_color, 20>;
+  using entropic_gradient = std::vector<entropic_gradient_color>;
 
   glm::vec4 pick_gradient_color(entropic_gradient& grad, const f32 t);
 

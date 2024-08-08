@@ -2,7 +2,7 @@
 
 #define M_PI 3.1415926535897932384626433832795
 #define LIGHTNESS_MULTIPLIER 0.01
-#define LIGHTNESS_CAP 5.0
+#define LIGHTNESS_CAP 100
 
 #define MAX_DENSITY 1.0
 
@@ -64,13 +64,16 @@ vec4 traceRayPath(Ray ray) {
   float dtScaling = 1.0 / adMax2;                                               // Step scaling factor
   float density = 0.0;                                                          // Total density accumulated along the path              
 
+
   for(int i = 0; i < 1000; ++i) {
 
     vec3 n = -ray.origin;
     float r2 = dot(n, n);                     // Squared distance from the center
     float r2xz = dot(vec2(n.xz), vec2(n.xz)); // Squared distance on xz plane
 
-    float dt = max(1.0, r2 * dtScaling); // Take bigger steps when further away
+    // Take bigger steps when further away
+    // I had to Sqrt here otherwise the steps would be too big when far away, decresing the curse fidelity 
+    float dt = max(1.0, sqrt(r2 * dtScaling)); 
 
     if(r2 < uBHRadius * uBHRadius) { // Inside the black hole
       return vec4(limit(radiance, LIGHTNESS_CAP), 1.0);
@@ -78,12 +81,12 @@ vec4 traceRayPath(Ray ray) {
       if(ray.origin.y >= -uBHDiskHeight && ray.origin.y <= uBHDiskHeight && r2xz >= adMin2 && r2xz <= adMax2 ) { // Accrescion disk
 
         dt *= 0.5; // Take smaller steps when inside the accretion disk
-
-        /**
-          Find the angle between n2 and the x axis. We're going to use atan2(cos_a, sin_a).
-          cos_a = dot(n2, vec2(1, 0)) -> n2.x * 1 + n2.y * 0 = n2.x
-          sin_a = n2.x * vec2(0, 1).y - n2.y * vec2(0, 1).x -> n2.x * 0 - n2.y * 1 = -n2.y
-          a = atan2(-n2.y, n2.x) -> between -pi and pi
+        /*
+        * Find the angle between n2 and the x axis. We're going to use atan2(cos_a, sin_a).
+        * 
+        * cos_a = dot(n2, vec2(1, 0)) -> n2.x * 1 + n2.y * 0 = n2.x
+        * sin_a = n2.x * vec2(0, 1).y - n2.y * vec2(0, 1).x -> n2.x * 0 - n2.y * 1 = -n2.y (This is the 2D cross product, I didn't know it existed)
+        * a = atan2(-n2.y, n2.x) -> between -pi and pi
         */
         vec2 n2 = normalize(n.xz); // the normalized projection of the ray position on the xz plane
         float a = atan(-n2.y, n2.x);
@@ -92,13 +95,11 @@ vec4 traceRayPath(Ray ray) {
         // For z an y we use the y and z components of the ray position normalized to the disk height and width
         float tz = (r2 - adMin2) / (adMax2 - adMin2);
         float ty = (ray.origin.y / uBHDiskHeight) * 0.5 + 0.5;
-        // float s = (texture(uAccretionDisk, vec3(tx, ty, tz)).r) / (uBHDiskWidth * uBHDiskHeight * uBHRadius) * uBHDiskLightness;
 
         vec4 diskSample = texture(uAccretionDisk, vec3(tx, ty, tz));
         vec3 diskColor = diskSample.rgb;
         float diskDensity = diskSample.a;
 
-        // TODO: should probably multiply by dt even if now it's always 1
         radiance += diskColor * diskDensity * uBHDiskLightness * exp(-density) * dt;
         density += diskDensity * dt;
       }

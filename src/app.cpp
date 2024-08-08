@@ -198,7 +198,6 @@ namespace bl {
 
   }
 
-
   static void resize() {
     const auto ws = get_window_size();
 
@@ -259,7 +258,7 @@ namespace bl {
 
     // Textures
     {
-      s_app_data.tx_background = load_texture_from_file("res/bg1.hdr");
+      s_app_data.tx_background = load_texture_from_file("res/bg2.hdr");
     }
 
 
