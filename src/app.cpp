@@ -37,7 +37,7 @@ namespace bl {
     f32 delta_time;
   };
 
-  static constexpr std::string_view s_configs_file = "config.cfg";
+  static constexpr std::string_view s_configs_file = "res/config.cfg";
   static constexpr usize s_bh_disk_tex_definition = 64;
 
   static glm::vec2 get_mouse_pos();
@@ -112,7 +112,6 @@ namespace bl {
     if (!s_app_data.camera_control_active)
       return;
 
-
     const glm::vec2 ws = get_window_size();
 
     const auto current_pos = get_mouse_pos();
@@ -149,13 +148,6 @@ namespace bl {
     std::cout << std::format("{1} {0}\n",
       std::string_view(message, length),
       ts);
-  }
-
-  static void store_configs() {
-    const std::filesystem::path path{ s_configs_file };
-
-    std::ofstream out(path, std::ios_base::binary);
-
   }
 
   static void save_configs() {
@@ -297,9 +289,8 @@ namespace bl {
     // The noise will repeat on the x axis, so we'll use that to calculate the pitch/frequency
     const f32 divider = size.x;
 
-    // Range parallel foreach please (Hello CPP comittee)
     std::for_each(std::execution::par_unseq, z_range.begin(), z_range.end(), [&](const auto z) {
-      for (const auto y : std::views::iota(usize{ 0 }, size.y))
+      for (const auto y : std::views::iota(usize{ 0 }, size.y)) {
         for (const auto x : std::views::iota(usize{ 0 }, size.x)) {
           const auto idx = z * size.y * size.x + y * size.x + x;
           const glm::vec3 v = { x , y , z };
@@ -357,7 +348,8 @@ namespace bl {
           data[idx] = pick_gradient_color(s_config.blackhole_disk_gradient, tz) * glm::vec4({ 1.0f, 1.0f, 1.0f, nval * distance_falloff });
 
         }
-      });
+      }
+    });
 
     return data;
 
@@ -392,7 +384,7 @@ namespace bl {
     }
 
     // Run compute shader 
-    if(s_app_data.rendering_enabled) {
+    if (s_app_data.rendering_enabled) {
       const auto& cam = s_app_data.cam;
       const auto prg = s_app_data.prg_blackhole;
 

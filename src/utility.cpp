@@ -86,6 +86,7 @@ namespace bl {
     glShaderSource(shader, 1, std::array{ src.data() }.data(), std::array{ static_cast<i32>(src.size()) }.data());
     glCompileShader(shader);
 
+#ifdef _DEBUG
     i32 compile_status;
 
     glGetShaderiv(shader, GL_COMPILE_STATUS, &compile_status);
@@ -104,7 +105,7 @@ namespace bl {
 
       return 0;
     }
-
+#endif
     return shader;
 
   }
@@ -124,6 +125,8 @@ namespace bl {
 
 
     glLinkProgram(prg);
+
+#ifdef _DEBUG
 
     i32 link_status;
     glGetProgramiv(prg, GL_LINK_STATUS, &link_status);
@@ -145,6 +148,9 @@ namespace bl {
       return 0;
 
     }
+
+
+#endif
 
     for (const auto s : shaders)
       glDetachShader(prg, s);
@@ -184,8 +190,8 @@ namespace bl {
   }
 
   f32 random_noise(const glm::vec3 p) {
+    static constexpr auto& perm = s_permutation;
     const auto fr = glm::fract(p);
-    const auto& perm = s_permutation;
     const glm::u8vec3 f{
        std::numeric_limits<u8>::max() * f64 { fr.x },
        std::numeric_limits<u8>::max() * f64 { fr.y },
@@ -200,7 +206,7 @@ namespace bl {
   glm::vec4 pick_gradient_color(entropic_gradient& grad, const f32 t) {
 
     // Returns a tuple with the two colors that are being mixed, the t value between them, and the picked color
-    static constexpr auto pick = [](entropic_gradient& grad, const f32 t) -> std::tuple<f32, glm::vec4> { 
+    static constexpr auto pick = [](entropic_gradient& grad, const f32 t) -> std::tuple<f32, glm::vec4> {
       if (grad.size() >= 2) {
         for (usize i = 0; i < grad.size() - 1; ++i) {
 
@@ -210,16 +216,17 @@ namespace bl {
           if (t >= c0.delta && t <= c1.delta) {
             const f32 t0 = (t - c0.delta) / (c1.delta - c0.delta);
             const auto picked = glm::mix(c0.color * c0.strength, c1.color * c1.strength, fade(t0));
-            const auto entropy = glm::mix(c0.entropy, c1.entropy, fade(t0));  
+            const auto entropy = glm::mix(c0.entropy, c1.entropy, fade(t0));
             return std::tuple{ entropy, picked };
           }
         }
       }
 
       return std::tuple{ 0.0f, glm::vec4{ 0.0f } };
-    };
+      };
 
-    std::ranges::sort(grad, std::less{}); 
+
+    std::ranges::sort(grad, std::less{});
 
     const auto tc = glm::clamp(t, 0.0f, 1.0f);
 
@@ -231,7 +238,7 @@ namespace bl {
 
     // Return the color at the given t with the offset
     // Note that if entropy is 0, the offset will be 0 as well, and the color will be the same as the one at t
-    return std::get<1>(pick(grad, tc + offset));    
+    return std::get<1>(pick(grad, tc + offset));
   }
 
 

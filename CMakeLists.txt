@@ -2,8 +2,6 @@ cmake_minimum_required(VERSION 3.20)
 
 project(BlackHole)
 
-enable_testing()
-
 set(GLM_ENABLE_CXX_20 ON)
 add_subdirectory(vendor/glm)
 

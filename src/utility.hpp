@@ -46,10 +46,10 @@ namespace bl {
     const usize count = read<usize>(in);
 
     for(const usize i : std::views::iota(usize{0}, count)) {
-      if constexpr(requires { R{}.push_back({}); }) {
+      if constexpr(requires { R{}.push_back(value_type{}); }) {
         ret.push_back(read<value_type>(in));
       } else {
-        throw std::runtime_error("Cannot read into range!");
+        throw std::runtime_error("I know I've been lazy here");
       }
     }
 
