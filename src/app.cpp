@@ -377,8 +377,8 @@ namespace bl {
       glDeleteTextures(1, &tex);
 
       glCreateTextures(GL_TEXTURE_3D, 1, &tex);
-      glTextureStorage3D(tex, 1, GL_RGBA16F, s_config.blackhole_disk_noise_volume_width, s_bh_disk_tex_definition, s_bh_disk_tex_definition);
-      glTextureSubImage3D(tex, 0, 0, 0, 0, s_config.blackhole_disk_noise_volume_width, s_bh_disk_tex_definition, s_bh_disk_tex_definition, GL_RGBA, GL_FLOAT, data.data());
+      glTextureStorage3D(tex, 1, GL_RGBA16F, static_cast<u32>(s_config.blackhole_disk_noise_volume_width), s_bh_disk_tex_definition, s_bh_disk_tex_definition);
+      glTextureSubImage3D(tex, 0, 0, 0, 0, static_cast<u32>(s_config.blackhole_disk_noise_volume_width), s_bh_disk_tex_definition, s_bh_disk_tex_definition, GL_RGBA, GL_FLOAT, data.data());
 
       glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
       glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

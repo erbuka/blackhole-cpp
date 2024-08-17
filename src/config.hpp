@@ -16,7 +16,7 @@ namespace bl {
     f32 blackhole_disk_lightness{ 0.2f };
     f32 blackhole_disk_rotation_factor{ 0.2f };
 
-    u32 blackhole_disk_noise_volume_width{ 64 }; // The width the the 3D texture, the height and depth are constant
+    u64 blackhole_disk_noise_volume_width{ 64 }; // The width the the 3D texture, the height and depth are constant
 
     glm::vec2 blackhole_disk_noise_easing{ 0.35f, 0.75f };
 
