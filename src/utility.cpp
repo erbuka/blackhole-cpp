@@ -27,7 +27,7 @@ namespace bl {
     std::ranges::generate(values, [state = usize(0)]() mutable {
       state = (state * 592821132889) + (state ^ 222334565193649) + 17461204521323;
       state = std::rotr(state, state & 0x7);
-      return state & 0xff;
+      return static_cast<u8>(state & 0xff);
       });
 
     // Duplicate the values to make multidimensional noise easier
@@ -63,8 +63,7 @@ namespace bl {
 
     stbi_set_flip_vertically_on_load(true);
 
-    // std::out_ptr is a 
-    std::unique_ptr<f32, decltype([](f32* ptr) { stbi_image_free(ptr); })> img_data(stbi_loadf_from_memory(static_cast<const u8*>(data), size, &x, &y, &channels, 4));
+    std::unique_ptr < f32, decltype([](f32* ptr) { stbi_image_free(ptr); }) > img_data(stbi_loadf_from_memory(static_cast<const u8*>(data), static_cast<u32>(size), &x, &y, &channels, 4));
 
     u32 tex;
 
@@ -192,6 +191,8 @@ namespace bl {
   f32 random_noise(const glm::vec3 p) {
     static constexpr auto& perm = s_permutation;
     const auto fr = glm::fract(p);
+
+    // TODO: probably I should round the values to the nearest integer
     const glm::u8vec3 f{
        std::numeric_limits<u8>::max() * f64 { fr.x },
        std::numeric_limits<u8>::max() * f64 { fr.y },

@@ -9,7 +9,11 @@ namespace bl {
 
   class bloom {
   public:
+    bloom() = default;
     ~bloom();
+
+    bloom(const bloom&) = delete;
+    bloom& operator=(const bloom&) = delete;
 
     u32 apply(const u32 source, const f32 threshold, const f32 knee, const f32 strength);
 

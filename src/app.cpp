@@ -38,7 +38,7 @@ namespace bl {
   };
 
   static constexpr std::string_view s_configs_file = "res/config.cfg";
-  static constexpr usize s_bh_disk_tex_definition = 64;
+  static constexpr u32 s_bh_disk_tex_definition = 64;
 
   static glm::vec2 get_mouse_pos();
   static glm::ivec2 get_window_size();
@@ -72,7 +72,7 @@ namespace bl {
     f32 camera_sensitivity{ 1.0f };
 
     bool camera_control_active{ false };
-    glm::vec2 prev_mouse_pos;
+    glm::vec2 prev_mouse_pos{};
 
     std::future<std::vector<glm::vec4>> accretion_disk_texture_data;
 
@@ -88,7 +88,7 @@ namespace bl {
   static config s_config;
 
 
-  static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, int mods) {
+  static void glfw_mouse_button_cb(GLFWwindow* window, int button, int action, [[maybe_unused]] int mods) {
 
     // ImGui wants to capture the input, so don't dispatch to the game ui
     if (ImGui::GetIO().WantCaptureMouse)
@@ -108,13 +108,13 @@ namespace bl {
   }
 
 
-  static void glfw_cursor_pos_cb(GLFWwindow* window, double xpos, double ypos) {
+  static void glfw_cursor_pos_cb([[maybe_unused]] GLFWwindow* window, double xpos, double ypos) {
     if (!s_app_data.camera_control_active)
       return;
 
     const glm::vec2 ws = get_window_size();
 
-    const auto current_pos = get_mouse_pos();
+    const glm::vec2 current_pos{ xpos, ypos };
     const auto delta_pos = (current_pos - s_app_data.prev_mouse_pos) / ws * s_app_data.camera_sensitivity;
     s_app_data.prev_mouse_pos = current_pos;
 
@@ -125,7 +125,7 @@ namespace bl {
 
   }
 
-  static void glfw_window_size_cb(GLFWwindow* window, int width, int height) {
+  static void glfw_window_size_cb([[maybe_unused]] GLFWwindow* window, [[maybe_unused]] int width, [[maybe_unused]] int height) {
     resize();
   }
 
@@ -143,7 +143,13 @@ namespace bl {
 
 
 
-  static void gl_debug_proc(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam) {
+  static void gl_debug_proc([[maybe_unused]] GLenum source,
+    [[maybe_unused]] GLenum type,
+    [[maybe_unused]] GLuint id,
+    [[maybe_unused]] GLenum severity,
+    GLsizei length, 
+    const GLchar* message, 
+    [[maybe_unused]] const void* userParam) {
     const auto ts = std::chrono::hh_mm_ss(std::chrono::high_resolution_clock::now().time_since_epoch());
     std::cout << std::format("{1} {0}\n",
       std::string_view(message, length),
@@ -178,11 +184,11 @@ namespace bl {
 
     const usize count = read<usize>(in);
 
-    for (const auto i : std::views::iota(usize{ 0 }, count)) {
+    for ([[maybe_unused]] const auto i : std::views::iota(usize{ 0 }, count)) {
       const auto name = read<std::string>(in);
 
       config cfg;
-      reflect<config>::for_each_field(cfg, [&]<typename Ptr, typename Value>(Ptr ptr, Value value) {
+      reflect<config>::for_each_field(cfg, [&]<typename Ptr, typename Value>(Ptr ptr, Value) {
         cfg.*ptr = read<Value>(in);
       });
       s_app_data.configs[name] = std::move(cfg);
@@ -287,7 +293,7 @@ namespace bl {
     const auto z_range = std::views::iota(usize{ 0 }, size.z);
 
     // The noise will repeat on the x axis, so we'll use that to calculate the pitch/frequency
-    const f32 divider = size.x;
+    const f32 divider = static_cast<f32>(size.x);
 
     std::for_each(std::execution::par_unseq, z_range.begin(), z_range.end(), [&](const auto z) {
       for (const auto y : std::views::iota(usize{ 0 }, size.y)) {
@@ -546,7 +552,7 @@ namespace bl {
           &s_config.blackhole_disk_noise_easing.y,
           0.01f, 0.0f, 1.0f);
 
-        usize i = 0;
+        u32 i = 0;
         bool color_deleted = false;
 
         for (auto& grad_color : s_config.blackhole_disk_gradient) {

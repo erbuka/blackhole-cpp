@@ -67,8 +67,6 @@ namespace bl {
       }
     }
 
-
-
     // Upsample 
     {
       for (const usize i: std::views::iota(usize{ 0 }, _tx_upsample.size() - 1) | std::views::reverse) {
@@ -101,8 +99,8 @@ namespace bl {
       return;
 
     // Delete the current textures
-    glDeleteTextures(_tx_downsample.size(), _tx_downsample.data());
-    glDeleteTextures(_tx_upsample.size(), _tx_upsample.data());
+    glDeleteTextures(static_cast<u32>(_tx_downsample.size()), _tx_downsample.data());
+    glDeleteTextures(static_cast<u32>(_tx_upsample.size()), _tx_upsample.data());
 
     _tx_upsample.clear();
     _tx_downsample.clear();
@@ -204,7 +202,14 @@ namespace bl {
   }
 
   bloom::~bloom() {
-
+    glDeleteFramebuffers(1, &_fb_render);
+    glDeleteBuffers(1, &_quad_vb);  
+    glDeleteVertexArrays(1, &_quad_va);
+    glDeleteProgram(_prg_prefilter);
+    glDeleteProgram(_prg_downsample);
+    glDeleteProgram(_prg_upsample);
+    glDeleteTextures(static_cast<u32>(_tx_downsample.size()), _tx_downsample.data());
+    glDeleteTextures(static_cast<u32>(_tx_upsample.size()), _tx_upsample.data());
   }
 
 

@@ -45,7 +45,7 @@ namespace bl {
     R ret{};
     const usize count = read<usize>(in);
 
-    for(const usize i : std::views::iota(usize{0}, count)) {
+    for([[maybe_unused]] const usize i : std::views::iota(usize{0}, count)) {
       if constexpr(requires { R{}.push_back(value_type{}); }) {
         ret.push_back(read<value_type>(in));
       } else {
