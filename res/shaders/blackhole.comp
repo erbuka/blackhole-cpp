@@ -1,10 +1,6 @@
 #version 460
 
 #define M_PI 3.1415926535897932384626433832795
-#define LIGHTNESS_MULTIPLIER 0.01
-#define LIGHTNESS_CAP 100
-
-#define MAX_DENSITY 1.0
 
 struct Ray {
   vec3 origin;
@@ -33,14 +29,16 @@ uniform float uBHDiskHeight;          // Accretion disk height
 uniform float uBHDiskLightness;       // Light attenuation factor for every sample in the accretion disk
 uniform float uBHDiskRotationFactor;  // Accretion disk rotation factor
 
+uniform float uBackgroundMultiplier;  // Multipler for background radiance
+
 // Sample the background texture using the ray direction
 // It is an equirrectangular map, so we need to convert the direction to polar coordinates
-vec4 sampleBackground(Ray ray) { 
+vec3 sampleBackground(Ray ray) { 
     vec2 uv = vec2(
         atan(ray.direction.x, ray.direction.z) / (2.0 * 3.14159265359) + 0.5,
         asin(ray.direction.y) / 3.14159265359 + 0.5
     );
-    return texture(uBackground, uv);
+    return texture(uBackground, uv).rgb;
 }
 
 
@@ -54,7 +52,7 @@ vec3 limit(vec3 v, float maxLen) {
 }
 
 
-vec4 traceRayPath(Ray ray) {
+vec3 traceRayPath(Ray ray) {
 
   // Radiance is accumulated alogn the path (accretion disk)
   vec3 radiance = vec3(0.0);  
@@ -76,7 +74,7 @@ vec4 traceRayPath(Ray ray) {
     float dt = max(1.0, sqrt(r2 * dtScaling)); 
 
     if(r2 < uBHRadius * uBHRadius) { // Inside the black hole
-      return vec4(limit(radiance, LIGHTNESS_CAP), 1.0);
+      return radiance;
     } else {
       if(ray.origin.y >= -uBHDiskHeight && ray.origin.y <= uBHDiskHeight && r2xz >= adMin2 && r2xz <= adMax2 ) { // Accrescion disk
 
@@ -111,7 +109,7 @@ vec4 traceRayPath(Ray ray) {
 
   }
   
-  return sampleBackground(ray) * exp(-density) + vec4(limit(radiance, LIGHTNESS_CAP), 1.0);
+  return sampleBackground(ray) * uBackgroundMultiplier * exp(-density) + radiance;
 
 }
 
@@ -127,5 +125,5 @@ void main() {
   r.origin = uCameraPosition;
   r.direction = normalize(uCameraForward + uCameraUp * dcCoords.y * h2 + uCameraRight * dcCoords.x * w2);
 
-  imageStore(uOutImg, ivec2(gl_GlobalInvocationID.xy), traceRayPath(r));
+  imageStore(uOutImg, ivec2(gl_GlobalInvocationID.xy), vec4(traceRayPath(r), 1.0));
 }

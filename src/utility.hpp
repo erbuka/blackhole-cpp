@@ -1,6 +1,5 @@
 #pragma once
 
-#include "types.hpp"
 
 #include <initializer_list>
 #include <string_view>
@@ -9,8 +8,12 @@
 #include <vector>
 #include <fstream>
 #include <ranges>
+#include <map>
 
+#include <json/json.hpp>
 #include <glm/glm.hpp>
+#include <glm/ext.hpp>
+#include "types.hpp"
 
 namespace bl {
 
@@ -93,3 +96,82 @@ namespace bl {
 
 
 }
+
+template<typename V>
+struct json::serializer<std::map<std::string, V>> {
+  value to_json(const std::map<std::string, V>& map) {
+    json::object result;
+    for (const auto& [k, v] : map) {
+      result[k] = value(v);
+    }
+    return result;
+  }
+
+  std::map<std::string, V> from_json(const value& val) {
+    std::map<std::string, V> result;
+    for (const auto& [k, v] : val.get<json::object>()) {
+      result[k] = v.get<V>();
+    }
+    return result;
+  }
+};
+
+template<typename T>
+struct json::serializer<std::vector<T>> {
+  static value to_json(const std::vector<T>& vec) {
+    array result;
+    for (const T& e : vec) {
+      result.push_back(value(e));
+    }
+    return result;
+  }
+
+  static std::vector<T> from_json(const value& val) {
+    std::vector<T> result;
+    for (const value& e : val.get<array>()) {
+      result.push_back(e.get<T>());
+    }
+    return result;
+  }
+};
+
+template<glm::length_t N, typename T, glm::qualifier Q>
+struct json::serializer<glm::vec<N, T, Q>> {
+  static value to_json(const glm::vec<N, T, Q>& v) {
+    array result;
+    for (glm::length_t i = 0; i < N; ++i) {
+      result.push_back(glm::value_ptr(v)[i]);
+    }
+    return result;
+  }
+
+  static glm::vec<N, T, Q> from_json(const value& val) {
+    glm::vec<N, T, Q> result;
+    for (glm::length_t i = 0; i < N; ++i) {
+      val[i].get<number>().into(glm::value_ptr(result)[i]);
+    }
+    return result;
+  }
+};
+
+
+template<>
+struct json::serializer<bl::entropic_gradient_color> {
+  static value to_json(const bl::entropic_gradient_color& color) {
+    json::object result;
+    result["color"] = color.color;
+    result["delta"] = color.delta;
+    result["strength"] = color.strength;
+    result["entropy"] = color.entropy;
+    return result;
+  }
+
+  static bl::entropic_gradient_color from_json(const value& val) {
+    bl::entropic_gradient_color color;
+    color.color = val["color"].get<glm::vec4>();
+    val["delta"].get<number>().into(color.delta);
+    val["strength"].get<number>().into(color.strength);
+    val["entropy"].get<number>().into(color.entropy);
+    return color;
+  }
+};

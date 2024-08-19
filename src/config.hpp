@@ -1,7 +1,8 @@
 #pragma once 
 
+#include <json/json.hpp>
+
 #include "utility.hpp"
-#include "reflection.hpp"
 
 namespace bl {
 
@@ -29,6 +30,7 @@ namespace bl {
       entropic_gradient_color{.color = glm::vec4{0.0f}, .delta = {1.0f} },
     };
 
+    f32 background_multiplier{ 10.0f };
     f32 bloom_threshold{ 1.0f };
     f32 bloom_knee{ 0.2f };
     f32 bloom_strength{ 1.0f };
@@ -36,23 +38,10 @@ namespace bl {
 
   };
 
-  template<>
-  struct reflection_class<config> {
-    static constexpr auto field_list = std::tuple{
-      &config::version,
-      &config::blackhole_disk_distance_factor,
-      &config::blackhole_disk_width,
-      &config::blackhole_disk_height,
-      &config::blackhole_disk_lightness,
-      &config::blackhole_disk_rotation_factor,
-      &config::blackhole_disk_noise_volume_width,
-      &config::blackhole_disk_noise_easing,
-      &config::blackhole_disk_gradient,
-      &config::bloom_threshold,
-      &config::bloom_knee,
-      &config::bloom_strength,
-      &config::exposure
-    };
-  };
-
 }
+
+template<>
+struct json::serializer<bl::config> {
+  value to_json(const bl::config& cfg);
+  bl::config from_json(const value& val);
+};

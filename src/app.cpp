@@ -24,7 +24,8 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
-#include "reflection.hpp"
+#include <json/json.hpp>
+
 #include "config.hpp"
 #include "bloom.hpp"
 #include "camera.hpp"
@@ -38,6 +39,7 @@ namespace bl {
   };
 
   static constexpr std::string_view s_configs_file = "res/config.cfg";
+  static constexpr std::string_view s_json_configs_file = "res/config.json";
   static constexpr u32 s_bh_disk_tex_definition = 64;
 
   static glm::vec2 get_mouse_pos();
@@ -147,8 +149,8 @@ namespace bl {
     [[maybe_unused]] GLenum type,
     [[maybe_unused]] GLuint id,
     [[maybe_unused]] GLenum severity,
-    GLsizei length, 
-    const GLchar* message, 
+    GLsizei length,
+    const GLchar* message,
     [[maybe_unused]] const void* userParam) {
     const auto ts = std::chrono::hh_mm_ss(std::chrono::high_resolution_clock::now().time_since_epoch());
     std::cout << std::format("{1} {0}\n",
@@ -157,43 +159,18 @@ namespace bl {
   }
 
   static void save_configs() {
-    std::ofstream out(std::filesystem::path{ s_configs_file });
-
-    write(out, s_app_data.configs.size());
-
-    for (const auto& [name, cfg] : s_app_data.configs) {
-      write(out, name);
-      reflect<config>::for_each_field_ptr([&]<typename Ptr>(Ptr ptr) {
-        write(out, cfg.*ptr);
-      });
-    }
-
+    std::ofstream out;
+    out.open(std::filesystem::path(s_json_configs_file));
+    out << json::value(s_app_data.configs).dump();
     out.close();
-
   }
 
   static void load_configs() {
+    std::filesystem::path file_path(s_json_configs_file);
 
-    s_app_data.configs = {};
-
-    std::ifstream in(std::filesystem::path{ s_configs_file });
-
-    if (!in.good()) {
-      return;
+    if(std::filesystem::exists(file_path)) {
+      json::parse(read_text_file(file_path.string())).into(s_app_data.configs);
     }
-
-    const usize count = read<usize>(in);
-
-    for ([[maybe_unused]] const auto i : std::views::iota(usize{ 0 }, count)) {
-      const auto name = read<std::string>(in);
-
-      config cfg;
-      reflect<config>::for_each_field(cfg, [&]<typename Ptr, typename Value>(Ptr ptr, Value) {
-        cfg.*ptr = read<Value>(in);
-      });
-      s_app_data.configs[name] = std::move(cfg);
-    }
-
   }
 
   static void resize() {
@@ -355,7 +332,7 @@ namespace bl {
 
         }
       }
-    });
+      });
 
     return data;
 
@@ -419,8 +396,7 @@ namespace bl {
       glUniform1f(glGetUniformLocation(prg, "uBHDiskLightness"), s_config.blackhole_disk_lightness);
       glUniform1f(glGetUniformLocation(prg, "uBHDiskRotationFactor"), s_config.blackhole_disk_rotation_factor);
 
-
-
+      glUniform1f(glGetUniformLocation(prg, "uBackgroundMultiplier"), s_config.background_multiplier);
 
       glDispatchCompute(ws.x / 8, ws.y / 4, 1);
 
@@ -605,6 +581,7 @@ namespace bl {
       }
 
       if (ImGui::CollapsingHeader("Postprocessing", ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::DragFloat("Background Multiplier", &s_config.background_multiplier, 0.01f);
         ImGui::DragFloat("Bloom Threshold", &s_config.bloom_threshold, 0.01f);
         ImGui::DragFloat("Bloom Knee", &s_config.bloom_knee, 0.01f);
         ImGui::DragFloat("Bloom Strength", &s_config.bloom_strength, 0.01f);

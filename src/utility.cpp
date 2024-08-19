@@ -79,6 +79,7 @@ namespace bl {
 
   }
 
+
   u32 load_shader(const shader_type type, const std::string_view src) {
     const u32 shader = glCreateShader(get_gl_shader_type(type));
 
@@ -241,6 +242,5 @@ namespace bl {
     // Note that if entropy is 0, the offset will be 0 as well, and the color will be the same as the one at t
     return std::get<1>(pick(grad, tc + offset));
   }
-
 
 }
