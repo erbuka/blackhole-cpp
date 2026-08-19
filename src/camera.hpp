@@ -11,7 +11,7 @@ namespace bl {
       _right{ 1.0f, 0.0f, 0.0f },
       _position{};
 
-    f32 _distance{ 500.0f }, _theta{ 0.0f }, _phi{ 0.0f };
+    f32 _distance{ 500.0f }, _theta{ 0.0f }, _phi{ 0.0f }, _tilt {0.0f};
 
   public:
 
@@ -21,6 +21,8 @@ namespace bl {
     void move(const f32 d) { _distance += d; }
     void rotate_x(const f32 radians) { _theta += radians; }
     void rotate_y(const f32 radians) { _phi += radians; }
+
+    void tilt(const f32 radians) { _tilt = radians; }
 
     void update();
 

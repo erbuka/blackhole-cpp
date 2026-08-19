@@ -366,6 +366,7 @@ namespace bl {
 
     }
 
+
     // Run compute shader 
     if (s_app_data.rendering_enabled) {
       const auto& cam = s_app_data.cam;
@@ -448,6 +449,12 @@ namespace bl {
       if (ImGui::CollapsingHeader("Rendering", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::Checkbox("Rendering Enabled", &s_app_data.rendering_enabled);
         ImGui::Checkbox("Bloom Enabled", &s_app_data.bloom_enabled);
+      }
+
+      if (ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::DragFloat("Tilt", &s_config.camera_tilt, 0.01f, -45.0f, 45.0f);
+        s_app_data.cam.tilt(glm::radians(s_config.camera_tilt));
+        s_app_data.cam.update();
       }
 
       if (ImGui::CollapsingHeader("Configuration", ImGuiTreeNodeFlags_DefaultOpen)) {

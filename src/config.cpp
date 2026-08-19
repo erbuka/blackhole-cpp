@@ -19,6 +19,7 @@ namespace json {
     result["bloom_knee"] = cfg.bloom_knee;
     result["bloom_strength"] = cfg.bloom_strength;
     result["exposure"] = cfg.exposure;
+    result["camera_tilt"] = cfg.camera_tilt;
     return result;
   }
 
@@ -38,6 +39,10 @@ namespace json {
     val["bloom_knee"].get<number>().into(cfg.bloom_knee);
     val["bloom_strength"].get<number>().into(cfg.bloom_strength);
     val["exposure"].get<number>().into(cfg.exposure);
+
+    if(cfg.version > 1) {
+      val["camera_tilt"].get<number>().into(cfg.camera_tilt); 
+    }
 
     return cfg;
   }

@@ -8,7 +8,7 @@ namespace bl {
 
   struct config {
 
-    u32 version{ 1 };
+    u32 version{ 2 };
 
     f32 blackhole_radius{ 30.0f };
     f32 blackhole_disk_distance_factor{ 3.0f };
@@ -35,6 +35,8 @@ namespace bl {
     f32 bloom_knee{ 0.2f };
     f32 bloom_strength{ 1.0f };
     f32 exposure{ 1.0f };
+
+    f32 camera_tilt{0.0f};
 
   };
 
